@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Seonip
+## Title-koKR: 선입 목록
+## Notes: Record the party's reserved (seonip) dungeon loot and share it to party or raid chat.
+## Notes-koKR: 던전 파티의 선입 목록을 기록하고 파티말·공대말로 공유합니다.
+## Author: WoodrowDy
+## Version: @project-version@
+## SavedVariables: SeonipDB
+
+Data\Instances.lua
+Core.lua
+UI.lua

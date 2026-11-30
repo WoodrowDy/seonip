@@ -1,0 +1,16 @@
+# 던전별 선입 대상 드랍 목록의 원본입니다.
+# 이 파일을 고친 뒤 `python scripts/build_data.py generate` 로 Data/Instances.lua 를 다시 만듭니다.
+#
+# 넣는 기준
+#   - 그 던전에서만 나오는 드랍: 보스·잡몹·상자의 장비, 도안, 재료
+#   - 어디서나 나오는 월드 드랍은 넣지 않습니다.
+#   - 게임에서 드랍을 직접 확인했거나 출처를 댈 수 있는 것만 넣습니다.
+#
+# 형식
+#   [[instance]]
+#   id = 229                          # GetInstanceInfo() 의 instanceID
+#   name_ko = "검은바위 첨탑"
+#   name_en = "Blackrock Spire"
+#   status = "partial"                # 목록이 다 찼으면 "complete"
+#   verified_build = "1.60.1.71139"   # 마지막으로 확인한 게임 빌드
+#   items = [12345, 12346]            # 아이템 ID

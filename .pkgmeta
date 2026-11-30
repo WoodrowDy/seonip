@@ -1,0 +1,13 @@
+package-as: Seonip
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - db
+  - docs
+  - scripts
+  - tests
+  - README.md
+  - requirements-dev.txt
