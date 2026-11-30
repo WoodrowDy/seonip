@@ -1,5 +1,6 @@
-# 던전별 선입 대상 드랍 목록의 원본입니다.
-# 이 파일을 고친 뒤 `python scripts/build_data.py generate` 로 Data/Instances.lua 를 다시 만듭니다.
+# 던전 드랍 목록의 추가·보정 파일입니다.
+# 기본 목록은 db/lootified.json 에서 오고, 여기 적은 내용이 그 위에 합쳐집니다.
+# 고친 뒤 `python scripts/build_data.py generate` 로 Data/Instances.lua 를 다시 만듭니다.
 #
 # 넣는 기준
 #   - 그 던전에서만 나오는 드랍: 보스·잡몹·상자의 장비, 도안, 재료
@@ -8,9 +9,54 @@
 #
 # 형식
 #   [[instance]]
-#   id = 229                          # GetInstanceInfo() 의 instanceID
-#   name_ko = "검은바위 첨탑"
-#   name_en = "Blackrock Spire"
-#   status = "partial"                # 목록이 다 찼으면 "complete"
-#   verified_build = "1.60.1.71139"   # 마지막으로 확인한 게임 빌드
-#   items = [12345, 12346]            # 아이템 ID
+#   key = "SFK"            # 기본 목록에 있는 키면 그 던전에 합쳐지고, 없는 키면 새 던전이 됩니다.
+#   ids = [33]             # 새 던전일 때: GetInstanceInfo() 의 instanceID
+#   name_ko = "..."        # 게임이 주는 지역 이름 대신 쓸 한국어 이름
+#   name_en = "..."
+#   suffix_ko = "묘지"     # 한 인스턴스를 여러 구역으로 나눈 던전의 구역 이름
+#   items = [12345]        # 더할 아이템 ID
+#   remove = [12346]       # 기본 목록에서 뺄 아이템 ID
+
+[[instance]]
+key = "SMGY"
+suffix_ko = "묘지"
+
+[[instance]]
+key = "SMLIB"
+suffix_ko = "도서관"
+
+[[instance]]
+key = "SMARM"
+suffix_ko = "무기고"
+
+[[instance]]
+key = "SMCATH"
+suffix_ko = "대성당"
+
+[[instance]]
+key = "DME"
+suffix_ko = "동부"
+
+[[instance]]
+key = "DMW"
+suffix_ko = "서부"
+
+[[instance]]
+key = "DMN"
+suffix_ko = "북부"
+
+[[instance]]
+key = "LBRS"
+suffix_ko = "하층"
+
+[[instance]]
+key = "UBRS"
+suffix_ko = "상층"
+
+[[instance]]
+key = "STRATLIVE"
+suffix_ko = "정문"
+
+[[instance]]
+key = "STRATUD"
+suffix_ko = "후문"

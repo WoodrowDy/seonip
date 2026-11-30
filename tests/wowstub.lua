@@ -16,7 +16,9 @@ function print(...)
 	stub.printed[#stub.printed + 1] = table.concat(parts, " ")
 end
 
+stub.zones = { [229] = "검은바위 첨탑", [33] = "그림자송곳니 성채" }
 function GetLocale() return "koKR" end
+function GetRealZoneText(id) return stub.zones[id] or "" end
 function GetInstanceInfo()
 	return stub.instance.name, stub.instance.type, 1, "", 5, 0, false, stub.instance.id
 end

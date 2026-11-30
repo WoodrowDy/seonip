@@ -29,18 +29,23 @@ function ns.InitDB()
 	ns.db = db
 
 	ns.bundled = {}
-	local locale = GetLocale and GetLocale() or "koKR"
+	ns.bundledByID = {}
 	for _, inst in ipairs(ns.INSTANCES or {}) do
-		local names = inst.name or {}
 		local items = {}
 		for _, itemID in ipairs(inst.items or {}) do
 			items[itemID] = true
 		end
-		ns.bundled[inst.id] = {
-			name = names[locale] or names.koKR or names.enUS or ("#" .. inst.id),
-			status = inst.status or "partial",
+		ns.bundled[inst.key] = {
+			ids = inst.ids or {},
+			name = inst.name or {},
+			suffix = inst.suffix or {},
+			status = inst.status or "",
 			items = items,
 		}
+		for _, id in ipairs(inst.ids or {}) do
+			ns.bundledByID[id] = ns.bundledByID[id] or {}
+			table.insert(ns.bundledByID[id], inst.key)
+		end
 	end
 end
 
@@ -48,13 +53,34 @@ end
 -- 던전
 --------------------------------------------------------------------------------
 
+-- 번들 던전 이름. 한국어 이름이 따로 없으면 게임이 주는 지역 이름을 쓰고,
+-- 한 인스턴스를 여러 구역으로 나눈 던전은 구역 이름을 뒤에 붙인다.
+local function BundledName(bundled)
+	local locale = GetLocale and GetLocale() or "koKR"
+	if bundled.name[locale] then
+		return bundled.name[locale]
+	end
+	local id = bundled.ids[1]
+	local base = id and GetRealZoneText and GetRealZoneText(id)
+	if base and base ~= "" and locale ~= "enUS" then
+		local shared = ns.bundledByID[id] and #ns.bundledByID[id] > 1
+		if not shared then
+			return base
+		end
+		if bundled.suffix[locale] then
+			return base .. ": " .. bundled.suffix[locale]
+		end
+	end
+	return bundled.name.enUS or bundled.name.koKR or "?"
+end
+
 function ns.GetInstanceName(key)
 	if key == ns.UNASSIGNED then
 		return "던전 미지정"
 	end
 	local bundled = ns.bundled[key]
 	if bundled then
-		return bundled.name
+		return BundledName(bundled)
 	end
 	local learned = ns.db.learned[key]
 	if learned and learned.name then
@@ -63,13 +89,17 @@ function ns.GetInstanceName(key)
 	return "던전 #" .. tostring(key)
 end
 
--- 목록이 아직 다 채워지지 않은 던전인지 여부.
-function ns.IsInstancePartial(key)
-	if key == ns.UNASSIGNED then
-		return false
-	end
+-- 드랍 목록이 클래식 자료 기준이거나 아직 확인되지 않은 던전이면 그 설명을 돌려준다.
+function ns.GetInstanceNote(key)
 	local bundled = ns.bundled[key]
-	return not bundled or bundled.status ~= "complete"
+	if not bundled then
+		return nil
+	end
+	if bundled.status == "classic" or bundled.status == "classicref" then
+		return "클래식 기준 목록"
+	elseif bundled.status == "pending" then
+		return "드랍 미확인"
+	end
 end
 
 function ns.GetInstanceList()
@@ -83,8 +113,15 @@ function ns.GetInstanceList()
 			list[#list + 1] = key
 		end
 	end
+	local names = {}
+	for _, key in ipairs(list) do
+		names[key] = ns.GetInstanceName(key)
+	end
 	table.sort(list, function(a, b)
-		return ns.GetInstanceName(a) < ns.GetInstanceName(b)
+		if names[a] == names[b] then
+			return tostring(a) < tostring(b)
+		end
+		return names[a] < names[b]
 	end)
 	table.insert(list, 1, ns.UNASSIGNED)
 	return list
@@ -107,17 +144,21 @@ function ns.GetCurrentInstance()
 	end
 end
 
+-- 지금 있는 인스턴스에 해당하는 던전 키. 번들 목록에 있으면 그 키(구역이 나뉜 던전은 첫 구역),
+-- 없으면 instanceID 로 새로 등록해서 돌려준다.
 function ns.RegisterCurrentInstance()
 	local id, name = ns.GetCurrentInstance()
 	if not id then
 		return
 	end
-	if not ns.bundled[id] then
-		local learned = ns.db.learned[id] or { items = {} }
-		learned.name = name or learned.name
-		learned.items = learned.items or {}
-		ns.db.learned[id] = learned
+	local keys = ns.bundledByID[id]
+	if keys then
+		return keys[1]
 	end
+	local learned = ns.db.learned[id] or { items = {} }
+	learned.name = name or learned.name
+	learned.items = learned.items or {}
+	ns.db.learned[id] = learned
 	return id
 end
 
@@ -366,7 +407,9 @@ function ns.BuildExportText()
 	for key in pairs(ns.db.learned) do
 		keys[#keys + 1] = key
 	end
-	table.sort(keys)
+	table.sort(keys, function(a, b)
+		return tostring(a) < tostring(b)
+	end)
 	local nameField = (GetLocale and GetLocale() == "koKR") and "name_ko" or "name_en"
 	local out = {}
 	for _, key in ipairs(keys) do
@@ -378,9 +421,13 @@ function ns.BuildExportText()
 		table.sort(items)
 		if #items > 0 then
 			out[#out + 1] = "[[instance]]"
-			out[#out + 1] = "id = " .. key
-			out[#out + 1] = string.format("%s = %q", nameField, learned.name or "")
-			out[#out + 1] = 'status = "partial"'
+			if type(key) == "number" then
+				out[#out + 1] = string.format('key = "I%d"', key)
+				out[#out + 1] = "ids = [" .. key .. "]"
+				out[#out + 1] = string.format("%s = %q", nameField, learned.name or "")
+			else
+				out[#out + 1] = string.format("key = %q", key)
+			end
 			out[#out + 1] = "items = [" .. table.concat(items, ", ") .. "]"
 			out[#out + 1] = ""
 		end

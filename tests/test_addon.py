@@ -1,5 +1,4 @@
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -26,7 +25,10 @@ def load_addon(instances_lua=None):
 BUNDLED = """
 local _, ns = ...
 ns.INSTANCES = {
-    { id = 229, name = { koKR = "검은바위 첨탑", enUS = "Blackrock Spire" }, status = "partial", items = { 100, 300 } },
+    { key = "LBRS", ids = { 229 }, name = { enUS = "Lower Blackrock Spire" }, suffix = { koKR = "하층" }, status = "classic", items = { 100, 300 } },
+    { key = "UBRS", ids = { 229 }, name = { enUS = "Upper Blackrock Spire" }, suffix = { koKR = "상층" }, status = "classic", items = { 200 } },
+    { key = "SFK", ids = { 33 }, name = { enUS = "Shadowfang Keep" }, status = "beta", items = { 200 } },
+    { key = "DROWNED", ids = {}, name = { enUS = "The Drowned City" }, status = "live", items = { 300 } },
 }
 """
 
@@ -38,14 +40,25 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(ns.ParseItemInput(" 200 "), 200)
         self.assertIsNone(ns.ParseItemInput("줄기"))
 
+    def test_instance_names_use_client_zone_name(self):
+        _, _, ns = load_addon(BUNDLED)
+        self.assertEqual(ns.GetInstanceName("SFK"), "그림자송곳니 성채")
+        self.assertEqual(ns.GetInstanceName("LBRS"), "검은바위 첨탑: 하층")
+        self.assertEqual(ns.GetInstanceName("UBRS"), "검은바위 첨탑: 상층")
+        self.assertEqual(ns.GetInstanceName("DROWNED"), "The Drowned City")
+        self.assertEqual(ns.GetInstanceNote("LBRS"), "클래식 기준 목록")
+        self.assertIsNone(ns.GetInstanceNote("SFK"))
+        self.assertEqual(list(ns.GetInstanceList().values())[0], 0)
+        self.assertEqual(len(ns.GetInstanceList()), 5)
+
     def test_search_is_substring_and_scoped_to_instance(self):
         _, _, ns = load_addon(BUNDLED)
-        results, pending = ns.Search(229, "줄기")
+        results, pending = ns.Search("LBRS", "줄기")
         self.assertEqual([r.itemID for r in results.values()], [100])
         self.assertEqual(pending, 0)
-        results, _ = ns.Search(229, "recipe")
+        results, _ = ns.Search("LBRS", "recipe")
         self.assertEqual([r.itemID for r in results.values()], [300])
-        results, _ = ns.Search(229, "")
+        results, _ = ns.Search("LBRS", "")
         self.assertEqual(len(results), 2)
         results, _ = ns.Search(0, "")
         self.assertEqual(len(results), 0)
@@ -66,31 +79,37 @@ class CoreTest(unittest.TestCase):
 
     def test_manual_items_are_learned_per_instance(self):
         _, _, ns = load_addon(BUNDLED)
-        ns.SelectInstance(229)
+        ns.SelectInstance("LBRS")
         ns.AddEntry("도적", 200)
         ns.AddEntry("법사", 100)
-        self.assertEqual(list(ns.GetCandidates(229).values()), [100, 200, 300])
+        self.assertEqual(list(ns.GetCandidates("LBRS").values()), [100, 200, 300])
         text = ns.BuildExportText()
-        self.assertIn("id = 229", text)
+        self.assertIn('key = "LBRS"', text)
         self.assertIn("items = [200]", text)
 
-    def test_current_instance_is_registered(self):
-        _, stub, ns = load_addon()
-        stub.instance.name, stub.instance.type, stub.instance.id = "스칼로맨스", "party", 289
-        self.assertEqual(ns.RegisterCurrentInstance(), 289)
-        self.assertEqual(ns.GetInstanceName(289), "스칼로맨스")
-        self.assertEqual(list(ns.GetInstanceList().values()), [0, 289])
+    def test_current_instance(self):
+        _, stub, ns = load_addon(BUNDLED)
+        stub.instance.name, stub.instance.type, stub.instance.id = "그림자송곳니 성채", "party", 33
+        self.assertEqual(ns.RegisterCurrentInstance(), "SFK")
+        stub.instance.name, stub.instance.type, stub.instance.id = "새 던전", "party", 3999
+        self.assertEqual(ns.RegisterCurrentInstance(), 3999)
+        self.assertEqual(ns.GetInstanceName(3999), "새 던전")
+        ns.SelectInstance(3999)
+        ns.AddEntry("법사", 100)
+        text = ns.BuildExportText()
+        self.assertIn('key = "I3999"', text)
+        self.assertIn("ids = [3999]", text)
 
     def test_share_goes_to_party_with_links(self):
         _, stub, ns = load_addon(BUNDLED)
-        ns.SelectInstance(229)
+        ns.SelectInstance("SFK")
         ns.AddEntry("법사", 100)
         ns.AddEntry("도적", 200)
         stub.inGroup = True
         ns.Share()
         stub.runTimers()
         sent = [(m.msg, m.channel) for m in stub.sent.values()]
-        self.assertEqual(sent[0], ("[선입 목록] 검은바위 첨탑", "PARTY"))
+        self.assertEqual(sent[0], ("[선입 목록] 그림자송곳니 성채", "PARTY"))
         self.assertEqual(sent[1][0], "법사 - |cffa335ee|Hitem:100::::::::|h[가시나무 줄기]|h|r")
         self.assertEqual(len(sent), 3)
         self.assertTrue(all(len(msg.encode("utf-8")) <= 255 for msg, _ in sent))
@@ -110,44 +129,40 @@ class CoreTest(unittest.TestCase):
         stub.runTimers()
         self.assertEqual(stub.sent[1].channel, "RAID")
 
+    def test_shipped_data_loads(self):
+        _, _, ns = load_addon()
+        keys = list(ns.GetInstanceList().values())
+        self.assertGreater(len(keys), 30)
+        self.assertGreater(len(ns.GetCandidates("SFK")), 10)
+
 
 class BuildDataTest(unittest.TestCase):
-    def write(self, text):
-        path = Path(tempfile.mkdtemp()) / "instances.toml"
-        path.write_text(text, encoding="utf-8")
-        return path
+    BASE = [
+        {"key": "SFK", "name_en": "Shadowfang Keep", "ids": [33], "status": "beta", "items": [100, 200]},
+    ]
 
-    def test_render_loads_in_addon(self):
-        path = self.write(
-            '[[instance]]\nid = 229\nname_ko = "검은바위 첨탑"\nstatus = "complete"\nitems = [300, 100]\n'
-        )
-        rendered = build_data.render(build_data.load_instances(path))
-        _, _, ns = load_addon(rendered)
-        self.assertEqual(ns.GetInstanceName(229), "검은바위 첨탑")
-        self.assertFalse(ns.IsInstancePartial(229))
-        self.assertEqual(list(ns.GetCandidates(229).values()), [100, 300])
+    def test_extra_file_merges_into_base(self):
+        extra = [
+            {"key": "SFK", "suffix_ko": "성채", "items": [300], "remove": [200]},
+            {"key": "I3999", "ids": [3999], "name_ko": "새 던전", "items": [100]},
+        ]
+        merged = build_data.merge(self.BASE, extra)
+        self.assertEqual(sorted(merged[0]["items"]), [100, 300])
+        self.assertEqual(merged[1]["ids"], [3999])
+        _, _, ns = load_addon(build_data.render(merged))
+        self.assertEqual(list(ns.GetCandidates("SFK").values()), [100, 300])
+        self.assertEqual(ns.GetInstanceName("I3999"), "새 던전")
 
     def test_rejects_bad_data(self):
-        for text in (
-            '[[instance]]\nid = 1\nname_ko = "a"\nitems = [1, 1]\n',
-            '[[instance]]\nid = 1\nname_ko = "a"\nstatus = "done"\n',
-            '[[instance]]\nid = 1\nname_ko = "a"\n[[instance]]\nid = 1\nname_ko = "b"\n',
-            "[[instance]]\nid = 1\n",
+        for extra in (
+            [{"key": "SFK", "items": [1, 1]}],
+            [{"key": "SFK"}, {"key": "SFK"}],
+            [{"key": "NEW", "items": [1]}],
+            [{"items": [1]}],
+            [{"key": "SFK", "items": [-1]}],
         ):
             with self.assertRaises(build_data.DataError):
-                build_data.load_instances(self.write(text))
-
-    def test_validate_against_item_table(self):
-        csv_dir = Path(tempfile.mkdtemp())
-        (csv_dir / "ItemSparse.csv").write_text("ID,Display_lang\n100,Staff\n300,\n", encoding="utf-8")
-        names = build_data.named_items("x", csv_dir)
-        instances = [{"id": 229, "name_ko": "첨탑", "items": [100, 300, 400]}]
-        problems = build_data.validate(instances, names)
-        self.assertEqual(len(problems), 2)
-
-    def test_latest_build_picks_highest_forever_version(self):
-        payload = '{"wowf": [{"version": "1.60.1.70685"}, {"version": "1.60.1.71037"}], "wow": [{"version": "12.1.0.99999"}]}'
-        self.assertEqual(build_data.latest_build(payload), "1.60.1.71037")
+                build_data.merge(self.BASE, extra)
 
     def test_committed_data_file_is_current(self):
         self.assertEqual(build_data.main(["check"]), 0)

@@ -5,6 +5,7 @@
 ## Notes-koKR: 던전 파티의 선입 목록을 기록하고 파티말·공대말로 공유합니다.
 ## Author: WoodrowDy
 ## Version: @project-version@
+## X-License: GPL-3.0
 ## SavedVariables: SeonipDB
 
 Data\Instances.lua

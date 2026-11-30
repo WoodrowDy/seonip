@@ -123,7 +123,7 @@ local function Build()
 	frame.dungeon:SetWidth(inner - 54)
 	frame.dungeon:SetupMenu(function(_, root)
 		local currentID, currentName = ns.GetCurrentInstance()
-		if currentID and not ns.bundled[currentID] and not ns.db.learned[currentID] then
+		if currentID and not ns.bundledByID[currentID] and not ns.db.learned[currentID] then
 			root:CreateButton("현재 던전 추가: " .. tostring(currentName), function()
 				ns.SelectInstance(ns.RegisterCurrentInstance())
 				UI.Refresh()
@@ -247,6 +247,12 @@ local function Build()
 	end)
 
 	frame:SetScript("OnShow", function()
+		if ns.GetSelectedInstance() == ns.UNASSIGNED and #ns.GetEntries() == 0 then
+			local current = ns.RegisterCurrentInstance()
+			if current then
+				ns.SelectInstance(current)
+			end
+		end
 		ns.RequestCandidateData(ns.GetSelectedInstance())
 		UI.Refresh()
 	end)
@@ -296,8 +302,9 @@ function UI.RefreshResults()
 	if pending > 0 then
 		info = info .. string.format(" (불러오는 중 %d개)", pending)
 	end
-	if #ns.GetCandidates(key) > 0 and ns.IsInstancePartial(key) then
-		info = info .. " · 목록 미완성"
+	local note = ns.GetInstanceNote(key)
+	if note then
+		info = info .. " · " .. note
 	end
 	frame.resultInfo:SetText(info)
 end

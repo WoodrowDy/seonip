@@ -7,7 +7,7 @@
 ## 사용법
 
 1. `/선입` 또는 `/seonip` 으로 창을 엽니다.
-2. 던전을 고릅니다. 던전 안에 있으면 목록에서 "현재 던전 추가"로 넣을 수 있습니다.
+2. 던전을 고릅니다. 던전 안에서 창을 열면 그 던전이 자동으로 선택됩니다. 목록에 없는 던전은 안에 들어가서 "현재 던전 추가"로 넣을 수 있습니다.
 3. 선입자를 고릅니다. 파티원 이름이 목록에 나옵니다.
 4. 아이템을 넣습니다.
    - 검색창에 이름 일부를 입력하고 결과를 클릭합니다.
@@ -36,10 +36,12 @@
 
 ## 드랍 목록 데이터
 
-- 원본은 `db/instances.toml` 입니다. 넣는 기준과 형식은 파일 머리말에 있습니다.
-- `python scripts/build_data.py generate` 가 원본에서 `Data/Instances.lua` 를 만듭니다.
-- `db/build.txt` 는 데이터를 마지막으로 점검한 포에버 빌드입니다.
-- 드랍 제보는 GitHub 이슈로 받습니다. `/선입 내보내기` 결과를 붙여 주세요.
+- 기본 목록은 [Lootified Continued](https://github.com/atr2982/Lootified-Continued)(GPL-3.0)의 던전 데이터에서 보스·희귀 몹·잡몹 드랍의 아이템 ID를 가져온 것입니다. `db/lootified.json` 에 가져온 시점의 커밋과 기준 게임 빌드가 적혀 있습니다.
+- 클래식 던전 일부는 클래식 자료 기준이라 포에버 실제 드랍과 다를 수 있습니다. 해당 던전은 검색 결과 줄에 "클래식 기준 목록"이라고 표시됩니다.
+- 던전 이름은 게임이 주는 지역 이름을 씁니다. 인스턴스 ID가 아직 알려지지 않은 던전은 영어 이름으로 나옵니다.
+- 추가·보정은 `db/instances.toml` 에 적습니다. 넣는 기준과 형식은 파일 머리말에 있습니다.
+- `python scripts/build_data.py generate` 가 두 파일을 합쳐 `Data/Instances.lua` 를 만듭니다.
+- 빠졌거나 틀린 드랍은 GitHub 이슈로 받습니다. `/선입 내보내기` 결과를 붙여 주세요.
 
 ## 개발
 
@@ -49,10 +51,17 @@ python -m unittest discover -s tests -v
 python scripts/build_data.py check
 ```
 
+기본 목록을 새로 가져올 때는 Lootified Continued 저장소를 받아 둔 경로를 넘깁니다.
+
+```
+python scripts/import_lootified.py ../Lootified-Continued
+python scripts/build_data.py generate
+```
+
 ## 배포
 
-- `data-watch` 워크플로가 매주 wago.tools 에서 새 포에버 빌드를 확인합니다. 새 빌드가 있으면 아이템 ID를 검증하고 결과를 담은 PR을 엽니다.
-- `v0.1.0` 같은 태그를 올리면 `release` 워크플로가 BigWigs 패키저(v2.7.0)로 zip을 만들어 CurseForge와 GitHub 릴리스에 올립니다.
+- `data-watch` 워크플로가 매주 Lootified Continued 저장소를 확인합니다. 드랍 목록이 달라졌으면 바뀐 내용을 담은 PR을 엽니다.
+- `v0.2.0` 같은 태그를 올리면 `release` 워크플로가 BigWigs 패키저(v2.7.0)로 zip을 만들어 CurseForge와 GitHub 릴리스에 올립니다.
 - 버전은 `주.부.수` 입니다. 기능 변경은 부 버전, 드랍 목록만 바뀐 배포는 수 버전을 올립니다.
 
 처음 한 번 필요한 설정입니다.
@@ -61,6 +70,12 @@ python scripts/build_data.py check
 2. 저장소 Secrets에 `CF_API_TOKEN` 을 등록합니다.
 3. 저장소 Settings → Actions → General 에서 "Allow GitHub Actions to create and approve pull requests" 를 켭니다.
 4. CurseForge 프로젝트 설명에는 `docs/curseforge-description.md` 내용을 붙여 넣습니다.
+
+## 라이선스와 출처
+
+GPL-3.0 입니다. 전문은 [LICENSE](LICENSE) 에 있습니다.
+
+던전 드랍 목록은 Lootified Continued(원작 Lootified by Alen, GPL-3.0)의 데이터를 가져와 아이템 ID만 추린 것입니다.
 
 ## 변경 이력
 
