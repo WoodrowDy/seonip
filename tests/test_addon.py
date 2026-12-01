@@ -114,6 +114,14 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(len(sent), 3)
         self.assertTrue(all(len(msg.encode("utf-8")) <= 255 for msg, _ in sent))
 
+    def test_copy_text_lists_item_names_only(self):
+        _, _, ns = load_addon(BUNDLED)
+        ns.SelectInstance("SFK")
+        ns.AddEntry("법사", 100)
+        ns.AddEntry("사제", 100)
+        ns.AddEntry("도적", 200)
+        self.assertEqual(ns.BuildCopyText(), "가시나무 줄기\n남작의 망토")
+
     def test_share_channel_and_lockdown(self):
         _, stub, ns = load_addon()
         ns.AddEntry("법사", 100)

@@ -24,6 +24,7 @@ suffix_ko = "묘지"
 [[instance]]
 key = "SMLIB"
 suffix_ko = "도서관"
+items = [273109]  # Blueprint: Trapper's Workbench
 
 [[instance]]
 key = "SMARM"
@@ -40,6 +41,7 @@ suffix_ko = "동부"
 [[instance]]
 key = "DMW"
 suffix_ko = "서부"
+items = [273120]  # Blueprint: Seed Hybridizer
 
 [[instance]]
 key = "DMN"
@@ -48,15 +50,59 @@ suffix_ko = "북부"
 [[instance]]
 key = "LBRS"
 suffix_ko = "하층"
+items = [273115]  # 도면: 철 가마 (병참장교 지그리스)
 
 [[instance]]
 key = "UBRS"
 suffix_ko = "상층"
+items = [273109]  # Blueprint: Trapper's Workbench
 
 [[instance]]
 key = "STRATLIVE"
 suffix_ko = "정문"
+items = [273117]  # Blueprint: Anarchist's Workbench
 
 [[instance]]
 key = "STRATUD"
 suffix_ko = "후문"
+items = [273124]  # Blueprint: Loom
+
+[[instance]]
+key = "DM"
+items = [273086, 273102]  # Blueprint: Anvil, Cookie's Feast
+
+[[instance]]
+key = "WC"
+items = [273087, 273098]  # Blueprint: Journeyman Campfire, Field Guide
+
+[[instance]]
+key = "SFK"
+items = [273096, 273105]  # Blueprint: Tanning Rack, Toxin Study
+
+[[instance]]
+key = "BFD"
+items = [273141]  # Blueprint: Fishing Rack
+
+[[instance]]
+key = "ROL"
+items = [273085, 273103]  # Blueprint: Fermenter, Arcane Salvager
+
+[[instance]]
+key = "RFK"
+items = [273103]  # Blueprint: Arcane Salvager
+
+[[instance]]
+key = "ST"
+items = [273119]  # Blueprint: Fishing Hut
+
+[[instance]]
+key = "BRD"
+items = [273113, 273122]  # Blueprint: Master Forge, Molten Foundry
+
+[[instance]]
+key = "SCHOLO"
+items = [273112, 273118, 273121]  # Blueprint: Alchemy Laboratory, Plague Doctor's Laboratory, Sewing Machine
+
+[[instance]]
+key = "SHAPER"
+items = [273116]  # Blueprint: Arcane Forge

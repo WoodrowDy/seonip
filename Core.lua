@@ -313,6 +313,18 @@ function ns.BuildShareLines()
 	return lines
 end
 
+-- 선입 목록에 올라 있는 아이템 이름만 한 줄에 하나씩 모은 글. 같은 아이템은 한 번만 적는다.
+function ns.BuildCopyText()
+	local lines, seen = {}, {}
+	for _, entry in ipairs(ns.GetEntries()) do
+		if not seen[entry.itemID] then
+			seen[entry.itemID] = true
+			lines[#lines + 1] = C_Item.GetItemNameByID(entry.itemID) or ("아이템 #" .. entry.itemID)
+		end
+	end
+	return table.concat(lines, "\n")
+end
+
 function ns.GetShareChannel()
 	if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
 		return "INSTANCE_CHAT"
@@ -511,17 +523,23 @@ local function HandleSlash(msg)
 		else
 			Print(err or "사용법: /선입 추가 이름 아이템링크")
 		end
+	elseif cmd == "copy" or cmd == "복사" then
+		if #ns.GetEntries() == 0 then
+			Print("복사할 선입이 없습니다.")
+		elseif ns.UI then
+			ns.UI.ShowText("선입 아이템 이름 - 복사 (Ctrl+C)", ns.BuildCopyText())
+		end
 	elseif cmd == "export" or cmd == "내보내기" then
 		local text = ns.BuildExportText()
 		if text == "" then
 			Print("내보낼 기록이 없습니다.")
 		elseif ns.UI then
-			ns.UI.ShowExport(text)
+			ns.UI.ShowText("선입 목록 - 내보내기 (Ctrl+C)", text)
 		end
 	elseif cmd == "ej" then
 		ns.ProbeEncounterJournal()
 	else
-		Print("명령어: /선입, /선입 공유, /선입 초기화, /선입 추가 이름 아이템링크, /선입 내보내기")
+		Print("명령어: /선입, /선입 공유, /선입 복사, /선입 초기화, /선입 추가 이름 아이템링크, /선입 내보내기")
 	end
 end
 

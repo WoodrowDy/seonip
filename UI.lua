@@ -231,6 +231,14 @@ local function Build()
 		ns.Share()
 	end)
 
+	frame.copy = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	frame.copy:SetSize(90, 24)
+	frame.copy:SetPoint("RIGHT", frame.share, "LEFT", -6, 0)
+	frame.copy:SetText("복사")
+	frame.copy:SetScript("OnClick", function()
+		UI.ShowText("선입 아이템 이름 - 복사 (Ctrl+C)", ns.BuildCopyText())
+	end)
+
 	frame.clear = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	frame.clear:SetSize(90, 24)
 	frame.clear:SetPoint("BOTTOMLEFT", 16, 14)
@@ -334,6 +342,7 @@ function UI.RefreshEntries()
 	end
 	frame.listLabel:SetText(string.format("선입 목록 (%d)", #entries))
 	frame.share:SetEnabled(#entries > 0)
+	frame.copy:SetEnabled(#entries > 0)
 end
 
 function UI.Refresh()
@@ -368,15 +377,12 @@ function UI.Toggle()
 	frame:SetShown(not frame:IsShown())
 end
 
-function UI.ShowExport(text)
+function UI.ShowText(title, text)
 	if not exportFrame then
 		exportFrame = CreateFrame("Frame", "SeonipExportFrame", UIParent, "BasicFrameTemplateWithInset")
 		exportFrame:SetSize(460, 320)
 		exportFrame:SetPoint("CENTER")
 		exportFrame:SetFrameStrata("DIALOG")
-		if exportFrame.TitleText then
-			exportFrame.TitleText:SetText("선입 목록 - 내보내기 (Ctrl+C 로 복사)")
-		end
 		tinsert(UISpecialFrames, "SeonipExportFrame")
 
 		local scroll = CreateFrame("ScrollFrame", nil, exportFrame, "UIPanelScrollFrameTemplate")
@@ -392,6 +398,9 @@ function UI.ShowExport(text)
 		end)
 		scroll:SetScrollChild(edit)
 		exportFrame.edit = edit
+	end
+	if exportFrame.TitleText then
+		exportFrame.TitleText:SetText(title)
 	end
 	exportFrame.edit:SetText(text)
 	exportFrame:Show()
