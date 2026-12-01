@@ -313,7 +313,7 @@ function ns.BuildShareLines()
 	return lines
 end
 
--- 선입 목록에 올라 있는 아이템 이름만 한 줄에 하나씩 모은 글. 같은 아이템은 한 번만 적는다.
+-- 선입 목록에 올라 있는 아이템 이름만 쉼표로 이어 붙인 글. 같은 아이템은 한 번만 적는다.
 function ns.BuildCopyText()
 	local lines, seen = {}, {}
 	for _, entry in ipairs(ns.GetEntries()) do
@@ -322,7 +322,7 @@ function ns.BuildCopyText()
 			lines[#lines + 1] = C_Item.GetItemNameByID(entry.itemID) or ("아이템 #" .. entry.itemID)
 		end
 	end
-	return table.concat(lines, "\n")
+	return table.concat(lines, ", ")
 end
 
 function ns.GetShareChannel()
