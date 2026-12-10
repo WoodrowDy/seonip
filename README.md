@@ -103,7 +103,7 @@ git push origin v0.3.2
 |---|---|---|
 | `ci` | `main` 푸시, PR | 데이터 파일 일치 검사와 테스트 |
 | `release` | `v*` 태그 푸시 | 테스트 후 패키징, CurseForge·GitHub 릴리스 업로드 |
-| `data-watch` | 매일 03:17(한국 시간), 수동 실행 | 드랍 목록이 달라졌으면 PR 생성과 슬랙 알림 |
+| `data-watch` | 매일 05:47(한국 시간), 수동 실행 | 드랍 목록이 달라졌으면 PR 생성과 슬랙 알림 |
 | `auto-release` | `data-watch` 가 연 PR 병합 | 태그 생성, 패키징, 업로드, 슬랙 알림 |
 
 ### 설정
