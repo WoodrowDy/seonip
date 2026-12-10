@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.3.1
+
+- 드랍 목록 갱신: 검은바위 나락, Alcaz Prison, Shaper's Terrace (Lootified Continued 12월 8일 기준)
+
 ## 0.3.0
 
 - 선입된 아이템 이름만 복사하는 "복사" 버튼과 `/선입 복사` 추가
