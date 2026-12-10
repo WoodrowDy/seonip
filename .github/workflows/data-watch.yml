@@ -1,0 +1,68 @@
+name: data-watch
+
+on:
+  schedule:
+    - cron: "17 21 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+
+      - name: 드랍 목록 다시 가져오기
+        run: |
+          git clone --depth 1 https://github.com/atr2982/Lootified-Continued "$RUNNER_TEMP/lootified"
+          python scripts/import_lootified.py "$RUNNER_TEMP/lootified"
+          python scripts/build_data.py generate
+
+      - name: 바뀐 내용 확인
+        id: diff
+        run: |
+          if git diff --quiet -- Data/Instances.lua; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "드랍 목록 변경 없음" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          commit="$(python -c "import json;print(json.load(open('db/lootified.json'))['source']['commit'][:7])")"
+          branch="data/lootified-$commit"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "이미 열린 브랜치가 있습니다: $branch" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          {
+            echo "Lootified Continued $commit 기준으로 드랍 목록을 다시 가져왔습니다."
+            echo
+            echo '```'
+            git diff --stat -- Data/Instances.lua db/lootified.json
+            echo '```'
+          } > "$RUNNER_TEMP/report.md"
+
+      - name: PR 열기
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          python -m unittest discover -s tests
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${{ steps.diff.outputs.branch }}"
+          git add db/lootified.json Data/Instances.lua
+          git commit -m "드랍 목록 갱신 (Lootified Continued ${{ steps.diff.outputs.commit }})"
+          git push origin "${{ steps.diff.outputs.branch }}"
+          gh pr create --base main --head "${{ steps.diff.outputs.branch }}" \
+            --title "드랍 목록 갱신 (Lootified Continued ${{ steps.diff.outputs.commit }})" \
+            --body-file "$RUNNER_TEMP/report.md"
