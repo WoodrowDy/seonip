@@ -1,0 +1,64 @@
+name: auto-release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'data/lootified-')
+    runs-on: ubuntu-latest
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python scripts/build_data.py check
+      - run: python -m unittest discover -s tests -v
+
+      - name: 태그 만들기
+        id: tag
+        run: |
+          version="$(python scripts/changelog.py top)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            echo "v$version 태그가 이미 있어 릴리스를 건너뜁니다." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git tag "v$version"
+          git push origin "v$version"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+      - uses: BigWigsMods/packager@v2.7.0
+        if: steps.tag.outputs.created == 'true'
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 슬랙 알림
+        if: steps.tag.outputs.created == 'true'
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            exit 0
+          fi
+          python - <<'PY' > "$RUNNER_TEMP/slack.json"
+          import json, os
+          repo = os.environ["GITHUB_REPOSITORY"].split("/")[-1]
+          text = f"[{repo}] 선입 목록 v{os.environ['VERSION']} 을 CurseForge 와 GitHub 릴리스에 올렸어요."
+          print(json.dumps({"text": text}, ensure_ascii=False))
+          PY
+          curl -sS --fail -X POST -H "Content-type: application/json" \
+            --data @"$RUNNER_TEMP/slack.json" "$SLACK_WEBHOOK_URL"

@@ -60,18 +60,60 @@ python scripts/import_lootified.py ../Lootified-Continued
 python scripts/build_data.py generate
 ```
 
+두 버전 사이에 추가·제거된 아이템은 이렇게 봅니다.
+
+```
+git show HEAD:db/lootified.json > /tmp/old.json
+python scripts/diff_data.py /tmp/old.json db/lootified.json ../Lootified-Continued
+```
+
 ## 배포
 
-- `data-watch` 워크플로가 매주 Lootified Continued 저장소를 확인합니다. 드랍 목록이 달라졌으면 바뀐 내용을 담은 PR을 엽니다.
-- `v0.2.0` 같은 태그를 올리면 `release` 워크플로가 BigWigs 패키저(v2.7.0)로 zip을 만들어 CurseForge와 GitHub 릴리스에 올립니다.
-- 버전은 `주.부.수` 입니다. 기능 변경은 부 버전, 드랍 목록만 바뀐 배포는 수 버전을 올립니다.
+CurseForge 프로젝트: Seonip (프로젝트 ID 1864587)
 
-처음 한 번 필요한 설정입니다.
+### 새 버전 올리기
 
-1. CurseForge에 프로젝트를 만들고 `Seonip.toc` 에 `## X-Curse-Project-ID: 프로젝트ID` 줄을 넣습니다.
-2. 저장소 Secrets에 `CF_API_TOKEN` 을 등록합니다.
-3. 저장소 Settings → Actions → General 에서 "Allow GitHub Actions to create and approve pull requests" 를 켭니다.
-4. CurseForge 프로젝트 설명에는 `docs/curseforge-description.md` 내용을 붙여 넣습니다.
+1. `CHANGELOG.md` 맨 위에 새 버전 항목을 적습니다. 이 내용이 CurseForge와 GitHub 릴리스의 변경 내역으로 올라갑니다.
+2. 커밋하고 푸시한 뒤 버전 태그를 올립니다.
+
+```
+git add -A
+git commit -m "변경 내용"
+git push
+git tag v0.3.2
+git push origin v0.3.2
+```
+
+3. `release` 워크플로가 테스트를 돌리고, BigWigs 패키저(v2.7.0)로 `Seonip-<태그>-forever.zip` 을 만들어 CurseForge와 GitHub 릴리스에 올립니다.
+
+버전은 `주.부.수` 입니다. 기능 변경은 부 버전, 드랍 목록만 바뀐 배포는 수 버전을 올립니다.
+
+### 드랍 목록 자동 갱신
+
+1. `data-watch` 가 매일 새벽 Lootified Continued 를 다시 가져옵니다.
+2. 드랍 목록이 달라졌으면 변경 이력에 새 수 버전 항목을 적고 PR을 엽니다. PR 본문에 던전별로 추가·제거된 아이템이 나옵니다.
+3. 슬랙으로 PR 주소가 옵니다.
+4. PR을 병합하면 `auto-release` 가 그 버전으로 태그를 찍고 CurseForge 와 GitHub 릴리스에 올립니다. 끝나면 슬랙으로 알려 줍니다.
+
+아이템 수가 이전의 80% 아래로 줄면 원본에 문제가 있는 것으로 보고 PR을 열지 않습니다.
+
+### 워크플로
+
+| 워크플로 | 실행 시점 | 하는 일 |
+|---|---|---|
+| `ci` | `main` 푸시, PR | 데이터 파일 일치 검사와 테스트 |
+| `release` | `v*` 태그 푸시 | 테스트 후 패키징, CurseForge·GitHub 릴리스 업로드 |
+| `data-watch` | 매일 03:17(한국 시간), 수동 실행 | 드랍 목록이 달라졌으면 PR 생성과 슬랙 알림 |
+| `auto-release` | `data-watch` 가 연 PR 병합 | 태그 생성, 패키징, 업로드, 슬랙 알림 |
+
+### 설정
+
+- CurseForge 프로젝트 ID는 `Seonip.toc` 의 `## X-Curse-Project-ID` 에 있습니다.
+- CurseForge API 토큰은 저장소 Secrets 의 `CF_API_TOKEN` 에 있습니다. 토큰이 없으면 `release` 는 CurseForge 업로드만 건너뛰고 성공으로 끝납니다. 토큰을 바꾼 뒤에는 Actions 에서 해당 실행을 "Re-run all jobs" 로 다시 돌리면 됩니다.
+- 슬랙 알림은 저장소 Secrets 의 `SLACK_WEBHOOK_URL` 에 있는 수신 웹훅 주소로 보냅니다. 없으면 알림만 건너뜁니다.
+- `data-watch` 가 PR을 열려면 저장소 Settings → Actions → General 의 "Allow GitHub Actions to create and approve pull requests" 가 켜져 있어야 합니다.
+- CurseForge 프로젝트 설명의 원본은 `docs/curseforge-description.md` 입니다. 패키저는 설명을 올리지 않으므로 고친 뒤 CurseForge 화면에 직접 붙여 넣습니다.
+- 로컬에서 업로드 없이 패키징만 해 보려면 [BigWigsMods/packager](https://github.com/BigWigsMods/packager) 를 받아 저장소 루트에서 `release.sh -d` 를 실행합니다.
 
 ## 라이선스와 출처
 

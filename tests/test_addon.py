@@ -7,6 +7,8 @@ from lupa import lua51
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_data  # noqa: E402
+import changelog  # noqa: E402
+import diff_data  # noqa: E402
 
 
 def load_addon(instances_lua=None):
@@ -174,6 +176,39 @@ class BuildDataTest(unittest.TestCase):
 
     def test_committed_data_file_is_current(self):
         self.assertEqual(build_data.main(["check"]), 0)
+
+
+class ChangelogTest(unittest.TestCase):
+    TEXT = "# 변경 이력\n\n## 0.3.1\n\n- 첫 줄\n\n## 0.3.0\n\n- 옛 줄\n"
+
+    def test_versions(self):
+        self.assertEqual(changelog.top_version(self.TEXT), "0.3.1")
+        self.assertEqual(changelog.next_patch("0.3.9"), "0.3.10")
+
+    def test_add_creates_new_section_on_top(self):
+        text = changelog.add_entry(self.TEXT, "0.3.2", "새 줄")
+        self.assertEqual(changelog.top_version(text), "0.3.2")
+        self.assertTrue(text.startswith("# 변경 이력\n\n## 0.3.2\n\n- 새 줄\n\n## 0.3.1\n\n- 첫 줄\n"))
+
+    def test_add_appends_to_existing_top_section(self):
+        text = changelog.add_entry(self.TEXT, "0.3.1", "둘째 줄")
+        self.assertIn("## 0.3.1\n\n- 첫 줄\n- 둘째 줄\n\n## 0.3.0\n", text)
+        self.assertEqual(text.count("## 0.3.1"), 1)
+
+
+class DiffDataTest(unittest.TestCase):
+    def test_reports_added_and_removed_per_instance(self):
+        old = {"BRD": {"key": "BRD", "name_en": "Blackrock Depths", "items": [1, 2]},
+               "SFK": {"key": "SFK", "name_en": "Shadowfang Keep", "items": [9]}}
+        new = {"BRD": {"key": "BRD", "name_en": "Blackrock Depths", "items": [2, 3]},
+               "SFK": {"key": "SFK", "name_en": "Shadowfang Keep", "items": [9]}}
+        changes = diff_data.diff(old, new)
+        self.assertEqual(changes, [("Blackrock Depths", [3], [1])])
+        text = diff_data.render(changes, {3: "Golem Heart"})
+        self.assertIn("### Blackrock Depths (+1 / -1)", text)
+        self.assertIn("- 추가: 3 Golem Heart", text)
+        self.assertIn("- 제거: 1", text)
+        self.assertEqual(diff_data.render([], {}), "드랍 목록 변경 없음")
 
 
 if __name__ == "__main__":

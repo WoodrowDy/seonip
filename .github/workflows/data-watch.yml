@@ -2,7 +2,7 @@ name: data-watch
 
 on:
   schedule:
-    - cron: "17 21 * * 0"
+    - cron: "17 18 * * *"
   workflow_dispatch:
 
 permissions:
@@ -14,8 +14,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -23,6 +26,7 @@ jobs:
 
       - name: 드랍 목록 다시 가져오기
         run: |
+          cp db/lootified.json "$RUNNER_TEMP/old.json"
           git clone --depth 1 https://github.com/atr2982/Lootified-Continued "$RUNNER_TEMP/lootified"
           python scripts/import_lootified.py "$RUNNER_TEMP/lootified"
           python scripts/build_data.py generate
@@ -42,27 +46,78 @@ jobs:
             echo "이미 열린 브랜치가 있습니다: $branch" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-          echo "branch=$branch" >> "$GITHUB_OUTPUT"
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+          old_items="$(python -c "import json,sys;print(sum(len(i['items']) for i in json.load(open(sys.argv[1]))['instances']))" "$RUNNER_TEMP/old.json")"
+          new_items="$(python -c "import json;print(sum(len(i['items']) for i in json.load(open('db/lootified.json'))['instances']))")"
+          if [ "$new_items" -lt $((old_items * 8 / 10)) ]; then
+            echo "아이템 수가 $old_items 개에서 $new_items 개로 크게 줄어 중단합니다." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          summary="$(python scripts/diff_data.py --summary "$RUNNER_TEMP/old.json" db/lootified.json)"
+          if [ -z "$summary" ]; then
+            summary="던전 정보"
+          fi
+          top="$(python scripts/changelog.py top)"
+          if git rev-parse -q --verify "refs/tags/v$top" > /dev/null; then
+            version="$(python scripts/changelog.py next)"
+          else
+            version="$top"
+          fi
+          python scripts/changelog.py add "$version" "드랍 목록 갱신: $summary (Lootified Continued $commit)"
+
           {
             echo "Lootified Continued $commit 기준으로 드랍 목록을 다시 가져왔습니다."
+            echo "병합하면 v$version 으로 CurseForge 와 GitHub 릴리스에 올라갑니다."
             echo
-            echo '```'
-            git diff --stat -- Data/Instances.lua db/lootified.json
-            echo '```'
+            python scripts/diff_data.py "$RUNNER_TEMP/old.json" db/lootified.json "$RUNNER_TEMP/lootified"
           } > "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+          {
+            echo "changed=true"
+            echo "branch=$branch"
+            echo "commit=$commit"
+            echo "version=$version"
+            echo "summary=$summary"
+          } >> "$GITHUB_OUTPUT"
 
       - name: PR 열기
+        id: pr
         if: steps.diff.outputs.changed == 'true'
         run: |
           python -m unittest discover -s tests
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "${{ steps.diff.outputs.branch }}"
-          git add db/lootified.json Data/Instances.lua
+          git add db/lootified.json Data/Instances.lua CHANGELOG.md
           git commit -m "드랍 목록 갱신 (Lootified Continued ${{ steps.diff.outputs.commit }})"
           git push origin "${{ steps.diff.outputs.branch }}"
-          gh pr create --base main --head "${{ steps.diff.outputs.branch }}" \
-            --title "드랍 목록 갱신 (Lootified Continued ${{ steps.diff.outputs.commit }})" \
-            --body-file "$RUNNER_TEMP/report.md"
+          url="$(gh pr create --base main --head "${{ steps.diff.outputs.branch }}" \
+            --title "드랍 목록 갱신 v${{ steps.diff.outputs.version }} (Lootified Continued ${{ steps.diff.outputs.commit }})" \
+            --body-file "$RUNNER_TEMP/report.md")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: 슬랙 알림
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          PR_URL: ${{ steps.pr.outputs.url }}
+          VERSION: ${{ steps.diff.outputs.version }}
+          SUMMARY: ${{ steps.diff.outputs.summary }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "SLACK_WEBHOOK_URL 이 없어 알림을 건너뜁니다." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          python - <<'PY' > "$RUNNER_TEMP/slack.json"
+          import json, os
+          repo = os.environ["GITHUB_REPOSITORY"].split("/")[-1]
+          text = (
+              f"[{repo}] 선입 목록 드랍 갱신 PR이 생겼어요. 확인 후 병합하면 "
+              f"v{os.environ['VERSION']} 으로 릴리스됩니다.\n"
+              f"바뀐 던전: {os.environ['SUMMARY']}\n{os.environ['PR_URL']}"
+          )
+          print(json.dumps({"text": text}, ensure_ascii=False))
+          PY
+          curl -sS --fail -X POST -H "Content-type: application/json" \
+            --data @"$RUNNER_TEMP/slack.json" "$SLACK_WEBHOOK_URL"
