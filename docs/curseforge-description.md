@@ -1,4 +1,36 @@
-# Seonip (선입 목록)
+# Seonip
+
+A reserve list addon for World of Warcraft: Forever.
+
+"Seonip" (선입) is the Korean term for reserving an item before a dungeon run: a party member calls the item in advance and keeps the right to bid on it when it drops. This addon lets the run organizer record each member's reserved item and post the whole list to party or raid chat in one click. Items are posted as links, so everyone can click them to check.
+
+The interface text is in Korean. The `/seonip` command works on any client language.
+
+## Features
+
+- Pick a dungeon and search its drops by part of the item name to add a reserve
+- Add an item directly by Shift+clicking its link or typing its item ID
+- Share the list to party or raid chat, one line per player with the item link
+- Copy the reserved item names as comma-separated text
+- Remembers items you added by hand, per dungeon
+
+It only records and shares the list. It does not track who received an item, handle payouts, or enforce bidding rules.
+
+## Usage
+
+Open the window with `/seonip` or `/선입`. Choose the dungeon and the player, add the item, then press "공유" (Share).
+
+## Feedback
+
+If an item is missing from a dungeon's drop list, please open a GitHub issue. Typing `/seonip export` in game prints text you can paste into the issue.
+
+## Credits and license
+
+GPL-3.0. Dungeon drop lists use data from Lootified Continued (original Lootified by Alen, GPL-3.0).
+
+---
+
+# 선입 목록
 
 월드 오브 워크래프트: 포에버용 선입 목록 애드온입니다.
 
@@ -9,6 +41,7 @@
 - 던전을 고르고 아이템 이름 일부로 검색해 선입 추가
 - 아이템 링크 Shift+클릭이나 아이템 ID로 직접 추가
 - 선입자와 아이템 링크를 한 줄씩 파티말·공대말로 공유
+- 선입된 아이템 이름을 쉼표로 이어 복사
 - 직접 넣은 아이템을 던전별로 기억
 
 기록과 공유만 합니다. 획득 기록, 차비 처리, 입찰 규칙은 다루지 않습니다.
