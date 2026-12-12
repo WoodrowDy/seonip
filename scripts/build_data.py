@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """선입 목록 애드온의 던전 드랍 데이터를 만든다.
 
-    build_data.py generate    db/lootified.json + db/instances.toml -> Data/Instances.lua
+    build_data.py generate    db/lootified.json + db/dcf.json + db/instances.toml -> Data/Instances.lua
     build_data.py check       Data/Instances.lua 가 원본과 맞는지 확인
 """
 import argparse
@@ -16,14 +16,17 @@ except ModuleNotFoundError:  # Python 3.10 이하
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "db" / "lootified.json"
+SUPPLEMENT = ROOT / "db" / "dcf.json"
 EXTRA = ROOT / "db" / "instances.toml"
 OUTPUT = ROOT / "Data" / "Instances.lua"
 
 HEADER = (
-    "-- scripts/build_data.py 가 db/lootified.json 과 db/instances.toml 에서 만든 파일입니다. "
+    "-- scripts/build_data.py 가 db/lootified.json, db/dcf.json, db/instances.toml 에서 만든 파일입니다. "
     "직접 고치지 마세요.\n"
     "-- 던전 드랍 목록 출처: Lootified Continued (GPL-3.0) "
     "https://github.com/atr2982/Lootified-Continued\n"
+    "-- 신규 공격대 드랍 출처: Dungeon Crawler Forever (GPL-3.0-or-later) "
+    "https://github.com/perweum/dungeon-crawler-forever\n"
     "local _, ns = ...\n\n"
 )
 
@@ -51,7 +54,16 @@ def load_extra(path=EXTRA):
         return tomllib.load(f).get("instance", [])
 
 
-def merge(base, extra):
+def find_target(merged, order, inst):
+    """보충 목록의 인스턴스가 기본 목록의 어느 항목에 해당하는지 찾는다."""
+    if inst["key"] in merged:
+        return merged[inst["key"]]
+    ids = set(inst.get("ids", []))
+    matches = [merged[key] for key in order if ids & set(merged[key]["ids"])]
+    return matches[0] if len(matches) == 1 else None
+
+
+def merge(base, extra, supplement=()):
     merged, order = {}, []
     for inst in base:
         key = inst["key"]
@@ -68,6 +80,23 @@ def merge(base, extra):
             "items": set(inst.get("items", [])),
         }
         order.append(key)
+
+    for inst in supplement:
+        key = inst["key"]
+        check_items(key, "items", inst.get("items", []))
+        target = find_target(merged, order, inst)
+        if target is None:
+            target = merged[key] = {
+                "key": key,
+                "ids": list(inst.get("ids", [])),
+                "name_en": inst.get("name_en", ""),
+                "name_ko": "",
+                "suffix_ko": "",
+                "status": inst.get("status", ""),
+                "items": set(),
+            }
+            order.append(key)
+        target["items"] |= set(inst.get("items", []))
 
     seen = set()
     for inst in extra:
@@ -100,8 +129,8 @@ def merge(base, extra):
     return [merged[key] for key in order]
 
 
-def load_instances(base_path=BASE, extra_path=EXTRA):
-    return merge(load_base(base_path), load_extra(extra_path))
+def load_instances(base_path=BASE, extra_path=EXTRA, supplement_path=SUPPLEMENT):
+    return merge(load_base(base_path), load_extra(extra_path), load_base(supplement_path))
 
 
 def lua_string(value):

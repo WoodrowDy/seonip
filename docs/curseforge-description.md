@@ -13,12 +13,15 @@ The interface text is in Korean. The `/seonip` command works on any client langu
 - Share the list to party or raid chat, one line per player with the item link
 - Copy the reserved item names as comma-separated text
 - Remembers items you added by hand, per dungeon
+- Handout history: keeps a per-run log of items the raid leader handed to members, with a note on each line, and shares it to chat. Completed trades are logged automatically; other handouts can be added by hand
 
-It only records and shares the list. It does not track who received an item, handle payouts, or enforce bidding rules.
+It only records and shares. It does not handle payouts or enforce bidding rules.
 
 ## Usage
 
 Open the window with `/seonip` or `/선입`. Choose the dungeon and the player, add the item, then press "공유" (Share).
+
+Open the handout history with the "전달 이력" button or `/seonip history`.
 
 ## Feedback
 
@@ -26,7 +29,7 @@ If an item is missing from a dungeon's drop list, please open a GitHub issue. Ty
 
 ## Credits and license
 
-GPL-3.0. Dungeon drop lists use data from Lootified Continued (original Lootified by Alen, GPL-3.0).
+GPL-3.0. Dungeon drop lists use data from Lootified Continued (original Lootified by Alen, GPL-3.0). Drops for the new raids use data from Dungeon Crawler Forever (GPL-3.0-or-later), which is built from AtlasLoot Forever by sliccer (GPL-2.0).
 
 ---
 
@@ -43,12 +46,15 @@ GPL-3.0. Dungeon drop lists use data from Lootified Continued (original Lootifie
 - 선입자와 아이템 링크를 한 줄씩 파티말·공대말로 공유
 - 선입된 아이템 이름을 쉼표로 이어 복사
 - 직접 넣은 아이템을 던전별로 기억
+- 전달 이력: 공격대장이 파티원에게 넘긴 아이템을 레이드 한 번 단위로 기록하고, 줄마다 메모를 붙여 채팅으로 공유. 성사된 거래는 자동으로 기록되고, 그 밖의 전달은 직접 추가
 
-기록과 공유만 합니다. 획득 기록, 차비 처리, 입찰 규칙은 다루지 않습니다.
+기록과 공유만 합니다. 차비 처리와 입찰 규칙은 다루지 않습니다.
 
 ## 사용법
 
 `/선입` 또는 `/seonip` 으로 창을 엽니다. 던전과 선입자를 고르고 아이템을 넣은 뒤 "공유"를 누르면 됩니다.
+
+전달 이력은 "전달 이력" 버튼이나 `/선입 이력` 으로 엽니다.
 
 ## 제보
 
@@ -56,4 +62,4 @@ GPL-3.0. Dungeon drop lists use data from Lootified Continued (original Lootifie
 
 ## 출처와 라이선스
 
-GPL-3.0 입니다. 던전 드랍 목록은 Lootified Continued(원작 Lootified by Alen, GPL-3.0)의 데이터를 사용합니다.
+GPL-3.0 입니다. 던전 드랍 목록은 Lootified Continued(원작 Lootified by Alen, GPL-3.0)의 데이터를 사용합니다. 신규 공격대 드랍은 Dungeon Crawler Forever(GPL-3.0-or-later)의 데이터를 사용하며, 그 자료는 AtlasLoot Forever(sliccer, GPL-2.0)에서 만들어졌습니다.

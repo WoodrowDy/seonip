@@ -224,7 +224,7 @@ local function Build()
 
 	-- 버튼
 	frame.share = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	frame.share:SetSize(120, 24)
+	frame.share:SetSize(90, 24)
 	frame.share:SetPoint("BOTTOMRIGHT", -16, 14)
 	frame.share:SetText("공유")
 	frame.share:SetScript("OnClick", function()
@@ -232,7 +232,7 @@ local function Build()
 	end)
 
 	frame.copy = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	frame.copy:SetSize(90, 24)
+	frame.copy:SetSize(70, 24)
 	frame.copy:SetPoint("RIGHT", frame.share, "LEFT", -6, 0)
 	frame.copy:SetText("복사")
 	frame.copy:SetScript("OnClick", function()
@@ -240,9 +240,17 @@ local function Build()
 	end)
 
 	frame.clear = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	frame.clear:SetSize(90, 24)
+	frame.clear:SetSize(70, 24)
 	frame.clear:SetPoint("BOTTOMLEFT", 16, 14)
 	frame.clear:SetText("초기화")
+
+	frame.history = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	frame.history:SetSize(90, 24)
+	frame.history:SetPoint("LEFT", frame.clear, "RIGHT", 6, 0)
+	frame.history:SetText("전달 이력")
+	frame.history:SetScript("OnClick", function()
+		ns.HistoryUI.Toggle()
+	end)
 	frame.clear:SetScript("OnClick", function()
 		if #ns.GetEntries() == 0 then
 			return

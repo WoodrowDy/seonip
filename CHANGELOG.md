@@ -1,5 +1,10 @@
 # 변경 이력
 
+## 0.4.0
+
+- 전달 이력 추가: 파티원에게 넘긴 아이템을 레이드 한 번 단위로 기록하고 메모와 함께 공유. 거래 성사 시 자동 기록, 직접 추가도 가능 (`/선입 이력`, `/선입 전달`)
+- 신규 공격대 드랍 추가: 하이잘 정상 59개, The Barrow Deeps 25개, 오닉시아 둥지 포에버 신규 9개 (출처: Dungeon Crawler Forever)
+
 ## 0.3.1
 
 - 드랍 목록 갱신: 검은바위 나락, Alcaz Prison, Shaper's Terrace (Lootified Continued 12월 8일 기준)

@@ -27,8 +27,11 @@ jobs:
       - name: 드랍 목록 다시 가져오기
         run: |
           cp db/lootified.json "$RUNNER_TEMP/old.json"
+          cp db/dcf.json "$RUNNER_TEMP/old-dcf.json"
           git clone --depth 1 https://github.com/atr2982/Lootified-Continued "$RUNNER_TEMP/lootified"
+          git clone --depth 1 https://github.com/perweum/dungeon-crawler-forever "$RUNNER_TEMP/dcf"
           python scripts/import_lootified.py "$RUNNER_TEMP/lootified"
+          python scripts/import_dcf.py "$RUNNER_TEMP/dcf"
           python scripts/build_data.py generate
 
       - name: 바뀐 내용 확인
@@ -39,7 +42,9 @@ jobs:
             echo "드랍 목록 변경 없음" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          commit="$(python -c "import json;print(json.load(open('db/lootified.json'))['source']['commit'][:7])")"
+          lootified="$(python -c "import json;print(json.load(open('db/lootified.json'))['source']['commit'][:7])")"
+          dcf="$(python -c "import json;print(json.load(open('db/dcf.json'))['source']['commit'][:7])")"
+          commit="$lootified-$dcf"
           branch="data/lootified-$commit"
           if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -47,14 +52,21 @@ jobs:
             exit 0
           fi
 
-          old_items="$(python -c "import json,sys;print(sum(len(i['items']) for i in json.load(open(sys.argv[1]))['instances']))" "$RUNNER_TEMP/old.json")"
-          new_items="$(python -c "import json;print(sum(len(i['items']) for i in json.load(open('db/lootified.json'))['instances']))")"
+          count='import json,sys;print(sum(len(i["items"]) for p in sys.argv[1:] for i in json.load(open(p))["instances"]))'
+          old_items="$(python -c "$count" "$RUNNER_TEMP/old.json" "$RUNNER_TEMP/old-dcf.json")"
+          new_items="$(python -c "$count" db/lootified.json db/dcf.json)"
           if [ "$new_items" -lt $((old_items * 8 / 10)) ]; then
             echo "아이템 수가 $old_items 개에서 $new_items 개로 크게 줄어 중단합니다." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
           summary="$(python scripts/diff_data.py --summary "$RUNNER_TEMP/old.json" db/lootified.json)"
+          raids="$(python scripts/diff_data.py --summary "$RUNNER_TEMP/old-dcf.json" db/dcf.json)"
+          if [ -n "$summary" ] && [ -n "$raids" ]; then
+            summary="$summary, $raids"
+          elif [ -n "$raids" ]; then
+            summary="$raids"
+          fi
           if [ -z "$summary" ]; then
             summary="던전 정보"
           fi
@@ -64,13 +76,19 @@ jobs:
           else
             version="$top"
           fi
-          python scripts/changelog.py add "$version" "드랍 목록 갱신: $summary (Lootified Continued $commit)"
+          python scripts/changelog.py add "$version" "드랍 목록 갱신: $summary (Lootified Continued $lootified, Dungeon Crawler Forever $dcf)"
 
           {
-            echo "Lootified Continued $commit 기준으로 드랍 목록을 다시 가져왔습니다."
+            echo "Lootified Continued $lootified, Dungeon Crawler Forever $dcf 기준으로 드랍 목록을 다시 가져왔습니다."
             echo "병합하면 v$version 으로 CurseForge 와 GitHub 릴리스에 올라갑니다."
             echo
-            python scripts/diff_data.py "$RUNNER_TEMP/old.json" db/lootified.json "$RUNNER_TEMP/lootified"
+            if ! cmp -s "$RUNNER_TEMP/old.json" db/lootified.json; then
+              python scripts/diff_data.py "$RUNNER_TEMP/old.json" db/lootified.json "$RUNNER_TEMP/lootified"
+            fi
+            if ! cmp -s "$RUNNER_TEMP/old-dcf.json" db/dcf.json; then
+              echo
+              python scripts/diff_data.py "$RUNNER_TEMP/old-dcf.json" db/dcf.json
+            fi
           } > "$RUNNER_TEMP/report.md"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
 
@@ -90,11 +108,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "${{ steps.diff.outputs.branch }}"
-          git add db/lootified.json Data/Instances.lua CHANGELOG.md
-          git commit -m "드랍 목록 갱신 (Lootified Continued ${{ steps.diff.outputs.commit }})"
+          git add db/lootified.json db/dcf.json Data/Instances.lua CHANGELOG.md
+          git commit -m "드랍 목록 갱신 (${{ steps.diff.outputs.commit }})"
           git push origin "${{ steps.diff.outputs.branch }}"
           url="$(gh pr create --base main --head "${{ steps.diff.outputs.branch }}" \
-            --title "드랍 목록 갱신 v${{ steps.diff.outputs.version }} (Lootified Continued ${{ steps.diff.outputs.commit }})" \
+            --title "드랍 목록 갱신 v${{ steps.diff.outputs.version }} (${{ steps.diff.outputs.commit }})" \
             --body-file "$RUNNER_TEMP/report.md")"
           echo "url=$url" >> "$GITHUB_OUTPUT"
 

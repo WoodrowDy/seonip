@@ -15,7 +15,7 @@ def load_addon(instances_lua=None):
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     stub = lua.execute((ROOT / "tests" / "wowstub.lua").read_text(encoding="utf-8"))
     ns = lua.table()
-    for name in ("Data/Instances.lua", "Core.lua"):
+    for name in ("Data/Instances.lua", "Core.lua", "History.lua"):
         source = (ROOT / name).read_text(encoding="utf-8")
         if name.startswith("Data") and instances_lua is not None:
             source = instances_lua
@@ -146,6 +146,104 @@ class CoreTest(unittest.TestCase):
         self.assertGreater(len(ns.GetCandidates("SFK")), 10)
 
 
+class HistoryTest(unittest.TestCase):
+    LINK_100 = "|cffa335ee|Hitem:100::::::::|h[가시나무 줄기]|h|r"
+
+    def in_raid(self, stub, name="하이잘 정상", instance_id=3100):
+        stub.instance.name, stub.instance.type, stub.instance.id = name, "raid", instance_id
+        stub.inRaid = True
+
+    def test_records_are_grouped_per_run(self):
+        _, stub, ns = load_addon()
+        self.in_raid(stub)
+        history = ns.History
+        history.Record("법사", 100, None, "주사위 98")
+        stub.now += 600
+        history.Record("도적", 200)
+        sessions = history.GetSessions()
+        self.assertEqual(len(sessions), 1)
+        self.assertEqual(len(sessions[1].entries), 2)
+        self.assertTrue(history.GetSessionTitle(sessions[1]).endswith(" 하이잘 정상"))
+        self.assertRegex(history.GetSessionTitle(sessions[1]), r"^\d{4}-\d{2}-\d{2} ")
+
+        stub.now += 7 * 3600
+        history.Record("사제", 100)
+        self.assertEqual(len(history.GetSessions()), 2)
+        self.assertEqual(history.GetSessions()[1].entries[1].player, "사제")
+
+        self.in_raid(stub, "오닉시아의 둥지", 249)
+        history.Record("전사", 200)
+        self.assertEqual(len(history.GetSessions()), 3)
+
+    def test_note_share_and_copy(self):
+        _, stub, ns = load_addon()
+        self.in_raid(stub)
+        history = ns.History
+        session, index = history.Record("법사", 100, self.LINK_100)
+        history.Record("도적", 200)
+        self.assertTrue(history.SetNote(session, index, " 선입 "))
+        lines = list(history.BuildShareLines(session).values())
+        self.assertTrue(lines[0].startswith("[전달 이력] "))
+        self.assertEqual(lines[1], "법사 - " + self.LINK_100 + " (선입)")
+        self.assertTrue(lines[2].startswith("도적 - |cff0070dd|Hitem:200"))
+        copy = history.BuildCopyText(session).split("\n")
+        self.assertEqual(copy[1], "법사, 가시나무 줄기, 선입")
+        self.assertEqual(copy[2], "도적, 남작의 망토, ")
+        history.Share(session)
+        stub.runTimers()
+        self.assertEqual(len(stub.sent), 3)
+        self.assertEqual(stub.sent[1].channel, "RAID")
+        self.assertTrue(history.RemoveEntry(session, 1))
+        self.assertTrue(history.RemoveSession(session))
+        self.assertEqual(len(history.GetSessions()), 0)
+
+    def trade(self, stub, ns, target, links, complete=True):
+        history = ns.History
+        history.OnEvent("TRADE_SHOW")
+        stub.trade.target = target
+        for i in range(1, 7):
+            stub.trade.slots[i] = None
+        for i, link in enumerate(links, 1):
+            stub.trade.slots[i] = link
+        history.OnEvent("TRADE_PLAYER_ITEM_CHANGED", 1)
+        history.OnEvent("TRADE_ACCEPT_UPDATE", 1, 1)
+        if complete:
+            history.OnEvent("UI_INFO_MESSAGE", 1, "거래 완료")
+        else:
+            history.OnEvent("UI_ERROR_MESSAGE", 1, "거래 취소")
+        history.OnEvent("TRADE_CLOSED")
+        stub.runTimers()
+
+    def test_completed_trade_is_recorded(self):
+        _, stub, ns = load_addon()
+        self.in_raid(stub)
+        low = "|cffffffff|Hitem:300::::::::|h[Recipe: Flask]|h|r"
+        self.trade(stub, ns, "법사", [self.LINK_100, low])
+        sessions = ns.History.GetSessions()
+        self.assertEqual(len(sessions), 1)
+        entries = list(sessions[1].entries.values())
+        self.assertEqual([(e.player, e.itemID) for e in entries], [("법사", 100)])
+        self.assertEqual(entries[0].link, self.LINK_100)
+
+    def test_cancelled_or_solo_trade_is_not_recorded(self):
+        _, stub, ns = load_addon()
+        self.in_raid(stub)
+        self.trade(stub, ns, "법사", [self.LINK_100], complete=False)
+        self.assertEqual(len(ns.History.GetSessions()), 0)
+        stub.inRaid = False
+        self.trade(stub, ns, "법사", [self.LINK_100])
+        self.assertEqual(len(ns.History.GetSessions()), 0)
+
+    def test_trade_after_leaving_instance_uses_recent_instance(self):
+        _, stub, ns = load_addon()
+        self.in_raid(stub)
+        ns.History.OnEvent("PLAYER_ENTERING_WORLD")
+        stub.instance.type, stub.instance.id = "none", 0
+        stub.now += 1200
+        self.trade(stub, ns, "법사", [self.LINK_100])
+        self.assertTrue(ns.History.GetSessionTitle(ns.History.GetSessions()[1]).endswith("하이잘 정상"))
+
+
 class BuildDataTest(unittest.TestCase):
     BASE = [
         {"key": "SFK", "name_en": "Shadowfang Keep", "ids": [33], "status": "beta", "items": [100, 200]},
@@ -162,6 +260,20 @@ class BuildDataTest(unittest.TestCase):
         _, _, ns = load_addon(build_data.render(merged))
         self.assertEqual(list(ns.GetCandidates("SFK").values()), [100, 300])
         self.assertEqual(ns.GetInstanceName("I3999"), "새 던전")
+
+    def test_supplement_adds_raids_and_joins_by_instance_id(self):
+        supplement = [
+            {"key": "SHADOW", "name_en": "Other Name", "ids": [33], "status": "live", "items": [200, 900]},
+            {"key": "HYJAL", "name_en": "Hyjal Summit", "ids": [2981], "status": "live", "items": [500]},
+        ]
+        merged = build_data.merge(self.BASE, [], supplement)
+        self.assertEqual([inst["key"] for inst in merged], ["SFK", "HYJAL"])
+        self.assertEqual(sorted(merged[0]["items"]), [100, 200, 900])
+        self.assertEqual(merged[0]["status"], "beta")
+        self.assertEqual(sorted(merged[1]["items"]), [500])
+        extra = [{"key": "HYJAL", "remove": [500], "items": [501]}]
+        merged = build_data.merge(self.BASE, extra, supplement)
+        self.assertEqual(sorted(merged[1]["items"]), [501])
 
     def test_rejects_bad_data(self):
         for extra in (

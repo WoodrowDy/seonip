@@ -27,6 +27,9 @@ function ns.InitDB()
 	db.session.entries = db.session.entries or {}
 	db.learned = db.learned or {}
 	ns.db = db
+	if ns.History then
+		ns.History.Init()
+	end
 
 	ns.bundled = {}
 	ns.bundledByID = {}
@@ -378,34 +381,38 @@ function ns.EnsureLinks(callback)
 	end
 end
 
+-- 여러 줄을 파티말·공대말로 보낸다. 무리에 속해 있지 않으면 내 채팅창에만 표시한다.
+function ns.SendLines(lines)
+	local channel = ns.GetShareChannel()
+	if not channel then
+		Print("파티나 공격대에 속해 있지 않아 이 창에만 표시합니다.")
+		for _, line in ipairs(lines) do
+			print(line)
+		end
+		return
+	end
+	if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+		Print("지금은 채팅 전송이 제한되어 있습니다. 전투가 끝난 뒤 다시 공유해 주세요.")
+		return
+	end
+	for i, line in ipairs(lines) do
+		if i == 1 then
+			SendLine(line, channel)
+		else
+			C_Timer.After((i - 1) * SEND_INTERVAL, function()
+				SendLine(line, channel)
+			end)
+		end
+	end
+end
+
 function ns.Share()
 	if #ns.GetEntries() == 0 then
 		Print("공유할 선입이 없습니다.")
 		return
 	end
 	ns.EnsureLinks(function()
-		local lines = ns.BuildShareLines()
-		local channel = ns.GetShareChannel()
-		if not channel then
-			Print("파티나 공격대에 속해 있지 않아 이 창에만 표시합니다.")
-			for _, line in ipairs(lines) do
-				print(line)
-			end
-			return
-		end
-		if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
-			Print("지금은 채팅 전송이 제한되어 있습니다. 전투가 끝난 뒤 다시 공유해 주세요.")
-			return
-		end
-		for i, line in ipairs(lines) do
-			if i == 1 then
-				SendLine(line, channel)
-			else
-				C_Timer.After((i - 1) * SEND_INTERVAL, function()
-					SendLine(line, channel)
-				end)
-			end
-		end
+		ns.SendLines(ns.BuildShareLines())
 	end)
 end
 
@@ -529,6 +536,24 @@ local function HandleSlash(msg)
 		elseif ns.UI then
 			ns.UI.ShowText("선입 아이템 이름 - 복사 (Ctrl+C)", ns.BuildCopyText())
 		end
+	elseif cmd == "history" or cmd == "이력" then
+		if ns.HistoryUI then
+			ns.HistoryUI.Toggle()
+		end
+	elseif cmd == "give" or cmd == "전달" then
+		local player, link, note = rest:match("^(%S+)%s+(|c.-|h|r)%s*(.*)$")
+		if not player then
+			player, link, note = rest:match("^(%S+)%s+(%d+)%s*(.*)$")
+		end
+		local session, err = ns.History.Record(player, ns.ParseItemInput(link or ""), link and link:find("|H") and link or nil, note)
+		if session then
+			Print(player .. " 님 전달 기록을 추가했습니다.")
+			if ns.HistoryUI then
+				ns.HistoryUI.Refresh()
+			end
+		else
+			Print(err or "사용법: /선입 전달 이름 아이템링크 메모")
+		end
 	elseif cmd == "export" or cmd == "내보내기" then
 		local text = ns.BuildExportText()
 		if text == "" then
@@ -539,7 +564,7 @@ local function HandleSlash(msg)
 	elseif cmd == "ej" then
 		ns.ProbeEncounterJournal()
 	else
-		Print("명령어: /선입, /선입 공유, /선입 복사, /선입 초기화, /선입 추가 이름 아이템링크, /선입 내보내기")
+		Print("명령어: /선입, /선입 공유, /선입 복사, /선입 초기화, /선입 추가 이름 아이템링크, /선입 이력, /선입 전달 이름 아이템링크 메모, /선입 내보내기")
 	end
 end
 

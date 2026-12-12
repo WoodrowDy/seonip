@@ -11,4 +11,6 @@
 
 Data\Instances.lua
 Core.lua
+History.lua
 UI.lua
+UIHistory.lua
