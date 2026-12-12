@@ -77,6 +77,7 @@ def merge(base, extra, supplement=()):
             "name_ko": "",
             "suffix_ko": "",
             "status": inst.get("status", ""),
+            "kind": inst.get("kind", ""),
             "items": set(inst.get("items", [])),
         }
         order.append(key)
@@ -93,6 +94,7 @@ def merge(base, extra, supplement=()):
                 "name_ko": "",
                 "suffix_ko": "",
                 "status": inst.get("status", ""),
+                "kind": inst.get("kind", ""),
                 "items": set(),
             }
             order.append(key)
@@ -115,13 +117,13 @@ def merge(base, extra, supplement=()):
                 raise DataError(f"{key}: 새 던전에는 name_ko 나 name_en 이 필요합니다")
             target = merged[key] = {
                 "key": key, "ids": [], "name_en": "", "name_ko": "",
-                "suffix_ko": "", "status": "", "items": set(),
+                "suffix_ko": "", "status": "", "kind": "", "items": set(),
             }
             order.append(key)
         if "ids" in inst:
             check_items(key, "ids", inst["ids"])
             target["ids"] = list(inst["ids"])
-        for field in ("name_ko", "name_en", "suffix_ko", "status"):
+        for field in ("name_ko", "name_en", "suffix_ko", "status", "kind"):
             if inst.get(field):
                 target[field] = inst[field]
         target["items"] |= set(items)
@@ -153,6 +155,8 @@ def render(instances):
         if inst["suffix_ko"]:
             lines.append(f"\t\tsuffix = {{ koKR = {lua_string(inst['suffix_ko'])} }},\n")
         lines.append(f"\t\tstatus = {lua_string(inst['status'])},\n")
+        if inst.get("kind") == "raid":
+            lines.append("\t\traid = true,\n")
         lines.append(f"\t\titems = {{ {', '.join(str(i) for i in sorted(inst['items']))} }},\n")
         lines.append("\t},\n")
     lines.append("}\n")

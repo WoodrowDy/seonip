@@ -43,6 +43,7 @@ function ns.InitDB()
 			name = inst.name or {},
 			suffix = inst.suffix or {},
 			status = inst.status or "",
+			raid = inst.raid or false,
 			items = items,
 		}
 		for _, id in ipairs(inst.ids or {}) do
@@ -128,6 +129,11 @@ function ns.GetInstanceList()
 	end)
 	table.insert(list, 1, ns.UNASSIGNED)
 	return list
+end
+
+function ns.IsRaid(key)
+	local bundled = ns.bundled[key]
+	return bundled ~= nil and bundled.raid
 end
 
 function ns.GetSelectedInstance()
@@ -509,7 +515,7 @@ local function HandleSlash(msg)
 	cmd = (cmd or ""):lower()
 	if cmd == "" then
 		if ns.UI then
-			ns.UI.Toggle()
+			ns.UI.Toggle("seonip")
 		end
 	elseif cmd == "share" or cmd == "공유" then
 		ns.Share()
@@ -536,23 +542,23 @@ local function HandleSlash(msg)
 		elseif ns.UI then
 			ns.UI.ShowText("선입 아이템 이름 - 복사 (Ctrl+C)", ns.BuildCopyText())
 		end
-	elseif cmd == "history" or cmd == "이력" then
-		if ns.HistoryUI then
-			ns.HistoryUI.Toggle()
+	elseif cmd == "history" or cmd == "이력" or ((cmd == "분배" or cmd == "give") and rest == "") then
+		if ns.UI then
+			ns.UI.Toggle("history")
 		end
-	elseif cmd == "give" or cmd == "전달" then
+	elseif cmd == "give" or cmd == "분배" or cmd == "전달" then
 		local player, link, note = rest:match("^(%S+)%s+(|c.-|h|r)%s*(.*)$")
 		if not player then
 			player, link, note = rest:match("^(%S+)%s+(%d+)%s*(.*)$")
 		end
 		local session, err = ns.History.Record(player, ns.ParseItemInput(link or ""), link and link:find("|H") and link or nil, note)
 		if session then
-			Print(player .. " 님 전달 기록을 추가했습니다.")
-			if ns.HistoryUI then
-				ns.HistoryUI.Refresh()
+			Print(player .. " 님 분배 기록을 추가했습니다.")
+			if ns.UI then
+				ns.UI.Refresh()
 			end
 		else
-			Print(err or "사용법: /선입 전달 이름 아이템링크 메모")
+			Print(err or "사용법: /선입 분배 이름 아이템링크 메모")
 		end
 	elseif cmd == "export" or cmd == "내보내기" then
 		local text = ns.BuildExportText()
@@ -564,7 +570,7 @@ local function HandleSlash(msg)
 	elseif cmd == "ej" then
 		ns.ProbeEncounterJournal()
 	else
-		Print("명령어: /선입, /선입 공유, /선입 복사, /선입 초기화, /선입 추가 이름 아이템링크, /선입 이력, /선입 전달 이름 아이템링크 메모, /선입 내보내기")
+		Print("명령어: /선입, /선입 공유, /선입 복사, /선입 초기화, /선입 추가 이름 아이템링크, /선입 이력, /선입 분배 이름 아이템링크 메모, /선입 내보내기")
 	end
 end
 

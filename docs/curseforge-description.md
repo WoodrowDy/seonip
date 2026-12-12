@@ -13,15 +13,15 @@ The interface text is in Korean. The `/seonip` command works on any client langu
 - Share the list to party or raid chat, one line per player with the item link
 - Copy the reserved item names as comma-separated text
 - Remembers items you added by hand, per dungeon
-- Handout history: keeps a per-run log of items the raid leader handed to members, with a note on each line, and shares it to chat. Completed trades are logged automatically; other handouts can be added by hand
+- Raid loot history: a second tab that works the same way. Pick the raid and the player, search the item, and it is logged per raid run with an optional note, then shared to chat. Completed trades are logged automatically. If you put gold amounts in the notes, the total and the per-player split are added to the shared list
 
-It only records and shares. It does not handle payouts or enforce bidding rules.
+It only records, calculates and shares. It does not trade gold or enforce bidding rules.
 
 ## Usage
 
 Open the window with `/seonip` or `/선입`. Choose the dungeon and the player, add the item, then press "공유" (Share).
 
-Open the handout history with the "전달 이력" button or `/seonip history`.
+The window has two tabs: "선입" (reserves) and "공격대 분배 이력" (raid loot history). `/seonip history` opens the second one.
 
 ## Feedback
 
@@ -46,15 +46,15 @@ GPL-3.0. Dungeon drop lists use data from Lootified Continued (original Lootifie
 - 선입자와 아이템 링크를 한 줄씩 파티말·공대말로 공유
 - 선입된 아이템 이름을 쉼표로 이어 복사
 - 직접 넣은 아이템을 던전별로 기억
-- 전달 이력: 공격대장이 파티원에게 넘긴 아이템을 레이드 한 번 단위로 기록하고, 줄마다 메모를 붙여 채팅으로 공유. 성사된 거래는 자동으로 기록되고, 그 밖의 전달은 직접 추가
+- 공격대 분배 이력: 선입과 같은 방식으로 쓰는 두 번째 탭. 공격대와 받는 사람을 고르고 아이템을 검색해 넣으면 레이드 한 번 단위로 기록되고, 줄마다 메모를 붙여 채팅으로 공유. 성사된 거래는 자동으로 기록. 메모에 골드를 적으면 합계와 인당 금액을 계산해 같이 공유
 
-기록과 공유만 합니다. 차비 처리와 입찰 규칙은 다루지 않습니다.
+기록, 계산, 공유만 합니다. 골드 거래와 입찰 규칙은 다루지 않습니다.
 
 ## 사용법
 
 `/선입` 또는 `/seonip` 으로 창을 엽니다. 던전과 선입자를 고르고 아이템을 넣은 뒤 "공유"를 누르면 됩니다.
 
-전달 이력은 "전달 이력" 버튼이나 `/선입 이력` 으로 엽니다.
+창에는 "선입"과 "공격대 분배 이력" 두 탭이 있습니다. `/선입 이력` 으로 두 번째 탭을 바로 엽니다.
 
 ## 제보
 

@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- 전달 이력: 레이드나 던전 한 번을 한 묶음으로, 누구에게 무엇을 넘겼는지와 메모를 남긴다.
+-- 공격대 분배 이력: 레이드 한 번을 한 묶음으로, 누구에게 무엇을 넘겼는지와 메모를 남긴다.
 local History = {}
 ns.History = History
 
@@ -12,10 +12,25 @@ local function Trim(s)
 	return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
+local function GroupSize()
+	return GetNumGroupMembers and GetNumGroupMembers() or 0
+end
+
 function History.Init()
 	local db = ns.db
 	db.history = db.history or {}
 	db.history.sessions = db.history.sessions or {}
+	db.history.instance = db.history.instance or ns.UNASSIGNED
+end
+
+-- 분배 이력 탭에서 고른 공격대. 아이템 검색 범위와 직접 넣는 기록의 묶음을 정한다.
+function History.GetSelectedInstance()
+	return ns.db.history.instance
+end
+
+function History.SelectInstance(key)
+	ns.db.history.instance = key or ns.UNASSIGNED
+	ns.RequestCandidateData(ns.db.history.instance)
 end
 
 -- 최근 것이 앞에 오는 묶음 목록.
@@ -34,20 +49,34 @@ function History.NoteInstance()
 	end
 end
 
+-- 게임이 알려 준 인스턴스를 드랍 목록의 키로 바꾼다. 목록에 하나로 정해져 있을 때만 바꾼다.
+local function Normalize(id, name)
+	local keys = ns.bundledByID[id]
+	if keys and #keys == 1 then
+		return keys[1], ns.GetInstanceName(keys[1])
+	end
+	return id, name
+end
+
 local function CurrentContext()
 	local id, name = ns.GetCurrentInstance()
 	if id then
-		return id, name
+		return Normalize(id, name)
 	end
 	local last = ns.db.history.lastInstance
 	if last and time() - last.time < RECENT_INSTANCE then
-		return last.id, last.name
+		return Normalize(last.id, last.name)
 	end
 	return 0, "인스턴스 밖"
 end
 
-local function FindOrCreateSession()
-	local id, name = CurrentContext()
+local function FindOrCreateSession(key)
+	local id, name
+	if key ~= nil and key ~= ns.UNASSIGNED then
+		id, name = key, ns.GetInstanceName(key)
+	else
+		id, name = CurrentContext()
+	end
 	local now = time()
 	for _, session in ipairs(History.GetSessions()) do
 		if session.instanceID == id and now - session.lastTime < SESSION_GAP then
@@ -65,7 +94,8 @@ local function FindOrCreateSession()
 	return session
 end
 
-function History.Record(player, itemID, link, note)
+-- key 를 주면 그 공격대의 묶음에, 안 주면 지금 있는(또는 방금 나온) 인스턴스의 묶음에 넣는다.
+function History.Record(player, itemID, link, note, key)
 	player = Trim(player)
 	itemID = tonumber(itemID)
 	if player == "" then
@@ -74,9 +104,10 @@ function History.Record(player, itemID, link, note)
 	if not itemID then
 		return nil, "아이템을 찾지 못했습니다."
 	end
-	local session = FindOrCreateSession()
+	local session = FindOrCreateSession(key)
 	local now = time()
 	session.lastTime = now
+	session.groupSize = math.max(session.groupSize or 0, GroupSize())
 	session.entries[#session.entries + 1] = {
 		time = now,
 		player = player,
@@ -87,7 +118,63 @@ function History.Record(player, itemID, link, note)
 	if C_Item.RequestLoadItemDataByID then
 		C_Item.RequestLoadItemDataByID(itemID)
 	end
+	if History.onRecord then
+		History.onRecord(session)
+	end
 	return session, #session.entries
+end
+
+-- 메모에 적힌 첫 숫자를 골드로 본다. 쉼표는 무시한다. "1,500골 주사위 98" -> 1500
+function History.ParseGold(note)
+	local digits = tostring(note or ""):gsub(",", ""):match("%d+")
+	return tonumber(digits) or 0
+end
+
+-- 나눌 인원. 직접 정한 값이 없으면 기록할 때 본 파티·공격대 인원을 쓴다.
+function History.GetPeople(session)
+	return session.people or math.max(session.groupSize or 0, 1)
+end
+
+function History.SetPeople(session, people)
+	people = math.floor(tonumber(people) or 0)
+	if not session or people < 1 then
+		return false
+	end
+	session.people = people
+	return true
+end
+
+-- 메모의 골드 합계, 인당 금액(내림), 나누고 남는 금액.
+function History.GetSplit(session)
+	local total = 0
+	for _, entry in ipairs(session.entries) do
+		total = total + History.ParseGold(entry.note)
+	end
+	local people = History.GetPeople(session)
+	local share = math.floor(total / people)
+	return total, people, share, total - share * people
+end
+
+local function FormatGold(amount)
+	local text = tostring(amount)
+	local count
+	repeat
+		text, count = text:gsub("^(%d+)(%d%d%d)", "%1,%2")
+	until count == 0
+	return text .. "골"
+end
+
+-- "합계 2,300골 · 20명 · 인당 115골". 메모에 골드가 없으면 nil.
+function History.BuildSplitLine(session)
+	local total, people, share, rest = History.GetSplit(session)
+	if total == 0 then
+		return nil
+	end
+	local line = string.format("합계 %s · %d명 · 인당 %s", FormatGold(total), people, FormatGold(share))
+	if rest > 0 then
+		line = line .. " (남음 " .. FormatGold(rest) .. ")"
+	end
+	return line
 end
 
 function History.SetNote(session, index, note)
@@ -126,7 +213,7 @@ function History.GetEntryName(entry)
 end
 
 function History.BuildShareLines(session)
-	local lines = { "[전달 이력] " .. History.GetSessionTitle(session) }
+	local lines = { "[분배 이력] " .. History.GetSessionTitle(session) }
 	for _, entry in ipairs(session.entries) do
 		local line = entry.player .. " - " .. History.GetEntryLink(entry)
 		if entry.note ~= "" then
@@ -134,6 +221,7 @@ function History.BuildShareLines(session)
 		end
 		lines[#lines + 1] = line
 	end
+	lines[#lines + 1] = History.BuildSplitLine(session)
 	return lines
 end
 
@@ -143,12 +231,13 @@ function History.BuildCopyText(session)
 	for _, entry in ipairs(session.entries) do
 		lines[#lines + 1] = table.concat({ entry.player, History.GetEntryName(entry), entry.note }, ", ")
 	end
+	lines[#lines + 1] = History.BuildSplitLine(session)
 	return table.concat(lines, "\n")
 end
 
 function History.Share(session)
 	if not session or #session.entries == 0 then
-		ns.Print("공유할 전달 이력이 없습니다.")
+		ns.Print("공유할 분배 이력이 없습니다.")
 		return
 	end
 	ns.SendLines(History.BuildShareLines(session))
@@ -200,9 +289,9 @@ local function Commit()
 		end
 	end
 	if recorded > 0 then
-		ns.Print(string.format("%s 님에게 넘긴 아이템 %d개를 전달 이력에 기록했습니다.", trade.player, recorded))
-		if ns.HistoryUI then
-			ns.HistoryUI.Refresh()
+		ns.Print(string.format("%s 님에게 넘긴 아이템 %d개를 분배 이력에 기록했습니다.", trade.player, recorded))
+		if ns.UI then
+			ns.UI.Refresh()
 		end
 	end
 end

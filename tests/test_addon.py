@@ -183,7 +183,7 @@ class HistoryTest(unittest.TestCase):
         history.Record("도적", 200)
         self.assertTrue(history.SetNote(session, index, " 선입 "))
         lines = list(history.BuildShareLines(session).values())
-        self.assertTrue(lines[0].startswith("[전달 이력] "))
+        self.assertTrue(lines[0].startswith("[분배 이력] "))
         self.assertEqual(lines[1], "법사 - " + self.LINK_100 + " (선입)")
         self.assertTrue(lines[2].startswith("도적 - |cff0070dd|Hitem:200"))
         copy = history.BuildCopyText(session).split("\n")
@@ -196,6 +196,31 @@ class HistoryTest(unittest.TestCase):
         self.assertTrue(history.RemoveEntry(session, 1))
         self.assertTrue(history.RemoveSession(session))
         self.assertEqual(len(history.GetSessions()), 0)
+
+    def test_gold_in_notes_is_split_per_person(self):
+        _, stub, ns = load_addon()
+        self.in_raid(stub)
+        history = ns.History
+        self.assertEqual(history.ParseGold("1,500골 주사위 98"), 1500)
+        self.assertEqual(history.ParseGold("낙찰 800"), 800)
+        self.assertEqual(history.ParseGold("선입"), 0)
+        session, _ = history.Record("법사", 100, None, "1,500골")
+        history.Record("도적", 200, None, "낙찰 800")
+        history.Record("사제", 100, None, "선입")
+        self.assertEqual(history.GetPeople(session), 1)
+        self.assertFalse(history.SetPeople(session, 0))
+        self.assertTrue(history.SetPeople(session, 20))
+        self.assertEqual(history.GetSplit(session), (2300, 20, 115, 0))
+        lines = list(history.BuildShareLines(session).values())
+        self.assertEqual(len(lines), 5)
+        self.assertEqual(lines[-1], "합계 2,300골 · 20명 · 인당 115골")
+        self.assertEqual(history.BuildCopyText(session).split("\n")[-1], lines[-1])
+        history.SetPeople(session, 7)
+        self.assertEqual(history.BuildSplitLine(session), "합계 2,300골 · 7명 · 인당 328골 (남음 4골)")
+        history.SetNote(session, 1, "")
+        history.SetNote(session, 2, "")
+        self.assertIsNone(history.BuildSplitLine(session))
+        self.assertEqual(len(history.BuildShareLines(session)), 4)
 
     def trade(self, stub, ns, target, links, complete=True):
         history = ns.History
@@ -244,6 +269,131 @@ class HistoryTest(unittest.TestCase):
         self.assertTrue(ns.History.GetSessionTitle(ns.History.GetSessions()[1]).endswith("하이잘 정상"))
 
 
+RAIDS = """
+local _, ns = ...
+ns.INSTANCES = {
+    { key = "SFK", ids = { 33 }, name = { enUS = "Shadowfang Keep" }, status = "beta", items = { 200 } },
+    { key = "HYJAL", ids = { 2981 }, name = { enUS = "Hyjal Summit" }, status = "live", raid = true, items = { 100, 300 } },
+}
+"""
+
+
+def load_ui(instances_lua=RAIDS):
+    lua = lua51.LuaRuntime(unpack_returned_tuples=True)
+    stub = lua.execute((ROOT / "tests" / "wowstub.lua").read_text(encoding="utf-8"))
+    ui = lua.execute((ROOT / "tests" / "uistub.lua").read_text(encoding="utf-8"))
+    ns = lua.table()
+    load = lua.execute("return function(src, name) return assert(loadstring(src, name)) end")
+    for name in ("Data/Instances.lua", "Core.lua", "History.lua", "UI.lua", "UIHistory.lua"):
+        source = (ROOT / name).read_text(encoding="utf-8")
+        if name.startswith("Data"):
+            source = instances_lua
+        load(source, name)("Seonip", ns)
+    ns.InitDB()
+    return lua, stub, ui, ns
+
+
+def menu(dropdown):
+    dropdown.GenerateMenu(dropdown)
+    return [(item.kind, item.text) for item in dropdown.menu.values()]
+
+
+def pick(dropdown, text):
+    dropdown.GenerateMenu(dropdown)
+    for item in dropdown.menu.values():
+        if item.text == text:
+            item.select()
+            return
+    raise AssertionError(f"메뉴에 없음: {text}")
+
+
+class UITest(unittest.TestCase):
+    def panels(self, lua):
+        frame = lua.globals().SeonipFrame
+        found = {}
+        for widget in lua.eval("function(ui) return ui.frames end")(self.ui).values():
+            if widget.cfg is not None:
+                found[widget.cfg.playerLabel] = widget
+        return frame, found["선입자"], found["받는 사람"]
+
+    def test_two_tabs_share_the_same_flow(self):
+        lua, stub, self.ui, ns = load_ui()
+        stub.zones[2981] = "하이잘 정상"
+        ns.UI.Toggle("seonip")
+        frame, seonip, history = self.panels(lua)
+        self.assertTrue(frame.IsShown(frame))
+        self.assertEqual(frame.TitleText.text, "선입 목록")
+        self.assertTrue(seonip.IsShown(seonip))
+        self.assertFalse(history.IsShown(history))
+        self.assertEqual(menu(seonip.instance), [
+            ("radio", "던전 미지정"), ("title", "던전"), ("radio", "그림자송곳니 성채"),
+            ("title", "공격대"), ("radio", "하이잘 정상"),
+        ])
+        self.assertEqual(menu(history.instance)[1:3], [("title", "공격대"), ("radio", "하이잘 정상")])
+
+        # 선입: 던전 선택 -> 검색 결과 클릭 -> 목록
+        pick(seonip.instance, "그림자송곳니 성채")
+        seonip.search.SetText(seonip.search, "망토")
+        row = seonip.resultRows[1]
+        self.assertEqual(row.itemID, 200)
+        row.Run(row, "OnClick")
+        self.assertEqual([(e.player, e.itemID) for e in ns.GetEntries().values()], [("나", 200)])
+        self.assertTrue(seonip.share.IsEnabled(seonip.share))
+        self.assertEqual(seonip.listLabel.text, "선입 목록 (1)")
+
+        # 분배 이력: 공격대 선택 -> 검색 결과 클릭 -> 메모
+        ns.UI.Toggle("history")
+        self.assertEqual(frame.TitleText.text, "공격대 분배 이력")
+        self.assertTrue(history.IsShown(history))
+        self.assertFalse(seonip.IsShown(seonip))
+        pick(history.instance, "하이잘 정상")
+        history.search.SetText(history.search, "가시")
+        row = history.resultRows[1]
+        self.assertEqual(row.itemID, 100)
+        row.Run(row, "OnClick")
+        sessions = ns.History.GetSessions()
+        self.assertEqual(len(sessions), 1)
+        self.assertTrue(ns.History.GetSessionTitle(sessions[1]).endswith(" 하이잘 정상"))
+        self.assertEqual(sessions[1].instanceID, "HYJAL")
+        self.assertEqual(history.selectedIndex, 1)
+        history.note.SetText(history.note, "주사위 98")
+        history.note.Run(history.note, "OnEnterPressed")
+        self.assertEqual(sessions[1].entries[1].note, "주사위 98")
+        self.assertIn("주사위 98", history.entryRows[1].text.text)
+        self.assertEqual(menu(history.session)[0][0], "radio")
+        self.ui.party[1], self.ui.party[2] = "법사", "도적"
+        history.note.SetText(history.note, "1,500골")
+        history.note.Run(history.note, "OnEnterPressed")
+        self.assertEqual(history.people.text, "1")
+        history.people.SetText(history.people, "3")
+        history.people.Run(history.people, "OnEnterPressed")
+        self.assertEqual(history.split.text, "합계 1,500골 · 3명 · 인당 500골")
+        self.assertEqual(len(ns.GetEntries()), 1)
+
+        # 같은 탭을 다시 부르면 닫힌다
+        ns.UI.Toggle("history")
+        self.assertFalse(frame.IsShown(frame))
+
+    def test_trade_in_raid_lands_in_the_same_run_as_manual_records(self):
+        lua, stub, self.ui, ns = load_ui()
+        stub.zones[2981] = "하이잘 정상"
+        stub.instance.name, stub.instance.type, stub.instance.id = "하이잘 정상", "raid", 2981
+        stub.inRaid = True
+        ns.UI.Toggle("history")
+        _, _, history = self.panels(lua)
+        self.assertEqual(ns.History.GetSelectedInstance(), "HYJAL")
+        ns.History.Record("법사", 300, None, "", "HYJAL")
+        ns.History.Record("도적", 100)
+        self.assertEqual(len(ns.History.GetSessions()), 1)
+        ns.UI.Refresh()
+        self.assertTrue(history.entryRows[2].IsShown(history.entryRows[2]))
+        history.entryRows[1].remove.Run(history.entryRows[1].remove, "OnClick")
+        self.assertEqual(len(ns.History.GetSessions()[1].entries), 1)
+        history.delete.Run(history.delete, "OnClick")
+        self.assertEqual(len(ns.History.GetSessions()), 0)
+        self.assertEqual(len(self.ui.confirmed), 1)
+
+
 class BuildDataTest(unittest.TestCase):
     BASE = [
         {"key": "SFK", "name_en": "Shadowfang Keep", "ids": [33], "status": "beta", "items": [100, 200]},
@@ -270,7 +420,12 @@ class BuildDataTest(unittest.TestCase):
         self.assertEqual([inst["key"] for inst in merged], ["SFK", "HYJAL"])
         self.assertEqual(sorted(merged[0]["items"]), [100, 200, 900])
         self.assertEqual(merged[0]["status"], "beta")
-        self.assertEqual(sorted(merged[1]["items"]), [500])
+        _, _, ns = load_addon(build_data.render(merged))
+        self.assertFalse(ns.IsRaid("SFK"))
+        self.assertFalse(ns.IsRaid("HYJAL"))
+        supplement[1]["kind"] = "raid"
+        _, _, ns = load_addon(build_data.render(build_data.merge(self.BASE, [], supplement)))
+        self.assertTrue(ns.IsRaid("HYJAL"))
         extra = [{"key": "HYJAL", "remove": [500], "items": [501]}]
         merged = build_data.merge(self.BASE, extra, supplement)
         self.assertEqual(sorted(merged[1]["items"]), [501])
