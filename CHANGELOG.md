@@ -7,6 +7,7 @@
 - 창을 "선입"과 "공격대 분배 이력" 두 탭으로 나누고, 두 탭이 같은 순서(인스턴스 선택, 사람 선택, 아이템 검색, 공유)로 동작하게 변경
 - 신규 공격대 드랍 추가: 하이잘 정상 59개, The Barrow Deeps 25개, 오닉시아 둥지 포에버 신규 9개 (출처: Dungeon Crawler Forever)
 - 인스턴스 목록을 던전과 공격대로 나누고, 목록이 길어도 스크롤로 끝까지 볼 수 있게 변경
+- 드랍 목록 갱신: Hyjal Summit, The Barrow Deeps, Onyxia's Lair (Lootified Continued 64af76a, Dungeon Crawler Forever c984cd6)
 
 ## 0.3.1
 
