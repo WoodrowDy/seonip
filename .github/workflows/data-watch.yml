@@ -2,7 +2,7 @@ name: data-watch
 
 on:
   schedule:
-    - cron: "47 20 * * *"
+    - cron: "47 7 * * *"
   workflow_dispatch:
 
 permissions:
