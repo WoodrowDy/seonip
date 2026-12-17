@@ -3,6 +3,7 @@ name: data-watch
 on:
   schedule:
     - cron: "47 7 * * *"
+    timezone: Asia/Seoul
   workflow_dispatch:
 
 permissions:
