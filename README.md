@@ -121,10 +121,11 @@ git push origin v0.4.0
 
 ### 드랍 목록 자동 갱신
 
-1. `data-watch` 가 매일 새벽 Lootified Continued 와 Dungeon Crawler Forever 를 다시 가져옵니다.
+1. `data-watch` 가 매일 아침 Lootified Continued 와 Dungeon Crawler Forever 를 다시 가져옵니다. 예약은 07:47(한국 시간)이지만 GitHub 사정으로 몇 시간 늦게 돌 수 있습니다.
 2. 드랍 목록이 달라졌으면 변경 이력에 새 수 버전 항목을 적고 PR을 엽니다. PR 본문에 던전별로 추가·제거된 아이템이 나옵니다.
 3. 슬랙으로 PR 주소가 옵니다.
-4. PR을 병합하면 `auto-release` 가 그 버전으로 태그를 찍고 CurseForge 와 GitHub 릴리스에 올립니다. 끝나면 슬랙으로 알려 줍니다.
+4. PR 화면에서 **Approve workflows to run** 을 눌러 테스트를 돌립니다. 봇이 연 PR이라 테스트가 승인을 기다립니다.
+5. 테스트가 통과하면 PR을 병합합니다. 병합하면 `auto-release` 가 그 버전으로 태그를 찍고 CurseForge 와 GitHub 릴리스에 올립니다. 끝나면 슬랙으로 알려 줍니다.
 
 아이템 수가 이전의 80% 아래로 줄면 원본에 문제가 있는 것으로 보고 PR을 열지 않습니다.
 
@@ -134,7 +135,7 @@ git push origin v0.4.0
 |---|---|---|
 | `ci` | `main` 푸시, PR | 데이터 파일 일치 검사와 테스트 |
 | `release` | `v*` 태그 푸시 | 테스트 후 패키징, CurseForge·GitHub 릴리스 업로드 |
-| `data-watch` | 매일 05:47(한국 시간), 수동 실행 | 드랍 목록이 달라졌으면 PR 생성과 슬랙 알림 |
+| `data-watch` | 매일 07:47(한국 시간) 예약, 수동 실행 | 드랍 목록이 달라졌으면 PR 생성과 슬랙 알림 |
 | `auto-release` | `data-watch` 가 연 PR 병합 | 태그 생성, 패키징, 업로드, 슬랙 알림 |
 
 ### 설정
