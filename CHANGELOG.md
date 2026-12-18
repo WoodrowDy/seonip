@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.4.1
+
+- 드랍 목록 갱신: Hyjal Summit, The Barrow Deeps (Lootified Continued 13371c9, Dungeon Crawler Forever 475d175)
+
 ## 0.4.0
 
 - 공격대 분배 이력 추가: 공대원에게 분배한 아이템을 레이드 한 번 단위로 기록하고 메모와 함께 공유. 성사된 거래는 자동 기록 (`/선입 이력`, `/선입 분배`)
