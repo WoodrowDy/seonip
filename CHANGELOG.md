@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.4.2
+
+- 드랍 목록 갱신: Onyxia's Lair (Lootified Continued 3aea28f, Dungeon Crawler Forever 475d175)
+
 ## 0.4.1
 
 - 드랍 목록 갱신: Hyjal Summit, The Barrow Deeps (Lootified Continued 13371c9, Dungeon Crawler Forever 475d175)

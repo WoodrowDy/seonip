@@ -3,7 +3,7 @@
   "name": "Lootified Continued",
   "url": "https://github.com/atr2982/Lootified-Continued",
   "license": "GPL-3.0",
-  "commit": "13371c9de819c001e6eb36d1d1edf8e107fa98ff",
+  "commit": "3aea28fc4298faaae312847583fa3b921371804c",
   "data_build": "1.60.1.70959"
  },
  "instances": [
@@ -1441,7 +1441,9 @@
    "name_en": "Blackmaw Hold",
    "kind": "dungeon",
    "status": "live",
-   "ids": [],
+   "ids": [
+    2974
+   ],
    "items": [
     249692,
     249696,
@@ -2027,7 +2029,9 @@
    "name_en": "Shaper's Terrace",
    "kind": "dungeon",
    "status": "live",
-   "ids": [],
+   "ids": [
+    3001
+   ],
    "items": [
     280009,
     280010,
@@ -2164,43 +2168,6 @@
     24101,
     24102,
     272017
-   ]
-  },
-  {
-   "key": "ONY",
-   "name_en": "Onyxia's Lair",
-   "kind": "raid",
-   "status": "classicref",
-   "ids": [
-    249
-   ],
-   "items": [
-    16900,
-    16908,
-    16914,
-    16921,
-    16929,
-    16939,
-    16947,
-    16955,
-    16963,
-    17064,
-    17067,
-    17068,
-    17075,
-    17078,
-    17962,
-    17963,
-    17964,
-    17965,
-    17966,
-    17969,
-    18205,
-    18422,
-    18423,
-    18705,
-    18813,
-    21108
    ]
   }
  ]
